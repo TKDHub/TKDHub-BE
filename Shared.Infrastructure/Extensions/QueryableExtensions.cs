@@ -81,7 +81,9 @@ namespace Shared.Infrastructure.Extensions
                 return query;
             }
 
-            var constant = Expression.Constant(typedValue, propertyType);
+            // A nullable column (Guid?, DateTime?, int?) must be compared with a constant of the same nullable
+            // type: Expression.Equal(Guid?, Guid) is not defined and used to surface as a 500.
+            var constant = Expression.Constant(typedValue, property.Type);
 
             Expression comparison = filter.Operator switch
             {
