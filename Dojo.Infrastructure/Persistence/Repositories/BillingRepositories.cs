@@ -181,7 +181,7 @@ internal sealed class InvoiceRepository : IInvoiceRepository
         => _db.Invoices
             .Include(i => i.Lines)
             .Where(i => i.FamilyId == familyId && i.Status == InvoiceStatusEnum.Issued && i.Balance > 0)
-            .OrderBy(i => i.DueDate).ThenBy(i => i.IssueDate)
+            .OrderBy(i => i.DueDate).ThenBy(i => i.IssueDate).ThenBy(i => i.CreatedOn).ThenBy(i => i.Number)
             .ToListAsync(cancellationToken);
 
     public Task<bool> StudentHasOtherOpenInvoiceAsync(Guid studentId, IEnumerable<Guid> exceptInvoiceIds, CancellationToken cancellationToken = default)
