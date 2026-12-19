@@ -86,6 +86,9 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
         if (!Enum.TryParse<BeltLevelEnum>(model.BeltLevel, ignoreCase: true, out var belt) || !Enum.IsDefined(belt))
             return Fail("rank invalid", StudentErrors.RankInvalid);
 
+        if (!Enum.TryParse<GenderEnum>(model.Gender, ignoreCase: true, out var genderCheck) || !Enum.IsDefined(genderCheck))
+            return Fail("gender invalid", StudentErrors.GenderInvalid);
+
         var phone = PhoneNumbers.Normalize(model.PhoneNumber);
         if (!string.IsNullOrEmpty(phone) && !PhoneNumbers.IsValid(phone))
             return Fail("phone invalid", FamilyErrors.PhoneInvalid);

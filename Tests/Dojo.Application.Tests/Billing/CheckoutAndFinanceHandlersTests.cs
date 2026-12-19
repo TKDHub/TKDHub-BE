@@ -875,6 +875,25 @@ public class ExpenseCommandHandlerTests
     }
 
     [Fact]
+    public async Task Create_UnknownCategory_IsRejected()
+    {
+        var result = await CreateSut().Handle(new CreateExpenseCommand(Model((ExpenseCategoryEnum)42), _branchId, _tenantId), default);
+
+        Assert.Equal(ExpenseErrors.CategoryInvalid, result.Error);
+        _expenses.DidNotReceive().Add(Arg.Any<Expense>());
+    }
+
+    [Fact]
+    public async Task Create_UnknownPaymentMethod_IsRejected()
+    {
+        var model = new ExpenseModel { Category = ExpenseCategoryEnum.Rent, Amount = 10m, Method = (PaymentMethodEnum)99 };
+
+        var result = await CreateSut().Handle(new CreateExpenseCommand(model, _branchId, _tenantId), default);
+
+        Assert.Equal(ExpenseErrors.MethodInvalid, result.Error);
+    }
+
+    [Fact]
     public async Task Create_OtherWithoutANote_IsRejected()
     {
         var result = await CreateSut().Handle(new CreateExpenseCommand(Model(ExpenseCategoryEnum.Other), _branchId, _tenantId), default);

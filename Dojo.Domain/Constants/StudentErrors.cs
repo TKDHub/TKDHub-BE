@@ -35,6 +35,7 @@ public static class StudentErrors
     public static readonly Error LeaveWhileFrozen      = new("Student.LeaveWhileFrozen",       "A frozen student cannot be marked as left. Unfreeze first.");
     public static readonly Error LeaveReasonInvalid    = new("Student.LeaveReasonInvalid",     "The leave reason is not valid.");
     public static readonly Error RankInvalid           = new("Student.RankInvalid",            "The rank is not valid.");
+    public static readonly Error GenderInvalid         = new("Student.GenderInvalid",          "The gender must be Male, Female or Other.");
     public static readonly Error NoteRequired          = new("Student.NoteRequired",           "A note is required for a rank correction.");
     public static readonly Error NoSubscription        = new("Student.NoSubscription",         "The student has no subscription yet.");
 }

@@ -89,6 +89,8 @@ public static class ExpenseErrors
     public static readonly Error AmountInvalid         = new("Expense.AmountInvalid",         "The amount must be more than 0 and at most 99,999.999.");
     public static readonly Error DateInvalid           = new("Expense.DateInvalid",           "The date must be today or up to 90 days back.");
     public static readonly Error NoteRequired          = new("Expense.NoteRequired",          "A note is required for the Other category.");
+    public static readonly Error CategoryInvalid       = new("Expense.CategoryInvalid",       "The expense category is not valid.");
+    public static readonly Error MethodInvalid         = new("Expense.MethodInvalid",         "The payment method is not valid.");
     public static readonly Error OwnerOnly             = new("Expense.OwnerOnly",             "Only the owner can add or see salaries.");
     public static readonly Error AlreadyVoid           = new("Expense.AlreadyVoid",           "This expense is already void.");
     public static readonly Error VoidReasonRequired    = new("Expense.VoidReasonRequired",    "A void reason is required.");

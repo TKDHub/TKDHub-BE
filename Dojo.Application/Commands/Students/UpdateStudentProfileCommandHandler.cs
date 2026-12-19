@@ -55,6 +55,9 @@ internal sealed class UpdateStudentProfileCommandHandler : ICommandHandler<Updat
         if (model.DateOfBirth >= today || model.DateOfBirth.Year < 1900)
             return Fail("date of birth invalid", StudentErrors.DateOfBirthInvalid);
 
+        if (!Enum.TryParse<GenderEnum>(model.Gender, ignoreCase: true, out var genderCheck) || !Enum.IsDefined(genderCheck))
+            return Fail("gender invalid", StudentErrors.GenderInvalid);
+
         var phone = PhoneNumbers.Normalize(model.PhoneNumber);
         if (!string.IsNullOrEmpty(phone) && !PhoneNumbers.IsValid(phone))
             return Fail("phone invalid", FamilyErrors.PhoneInvalid);

@@ -55,6 +55,12 @@ internal sealed class CreateExpenseCommandHandler : ICommandHandler<CreateExpens
         if (request.BranchId == Guid.Empty)
             return Fail("branch id empty", ExpenseErrors.BranchRequired);
 
+        if (!Enum.IsDefined(model.Category))
+            return Fail("category invalid", ExpenseErrors.CategoryInvalid);
+
+        if (!Enum.IsDefined(model.Method))
+            return Fail("method invalid", ExpenseErrors.MethodInvalid);
+
         var amount = Math.Round(model.Amount, 3);
         if (amount <= 0 || amount > MaxAmount)
             return Fail("amount out of range", ExpenseErrors.AmountInvalid);
