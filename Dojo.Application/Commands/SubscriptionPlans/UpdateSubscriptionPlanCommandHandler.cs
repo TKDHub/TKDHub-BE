@@ -1,8 +1,10 @@
 using Shared.Application.Contracts;
 using Dojo.Application.Dtos.SubscriptionPlans;
+using Dojo.Application.Mappings.Billing;
 using Dojo.Application.Mappings.SubscriptionPlans;
 using Dojo.Application.Models.SubscriptionPlan;
 using Dojo.Domain.Constants;
+using Dojo.Domain.Entities;
 using Dojo.Domain.Repositories;
 using Microsoft.Extensions.Logging;
 using Shared.Application.Messaging;
@@ -16,17 +18,20 @@ internal sealed class UpdateSubscriptionPlanCommandHandler : ICommandHandler<Upd
 {
     private readonly ISubscriptionPlanRepository _repository;
     private readonly IBranchService              _branchService;
+    private readonly IAuditLogRepository         _auditLog;
     private readonly IUnitOfWork                 _unitOfWork;
     private readonly ILogger<UpdateSubscriptionPlanCommandHandler> _logger;
 
     public UpdateSubscriptionPlanCommandHandler(
         ISubscriptionPlanRepository repository,
         IBranchService branchService,
+        IAuditLogRepository auditLog,
         IUnitOfWork unitOfWork,
         ILogger<UpdateSubscriptionPlanCommandHandler> logger)
     {
         _repository    = repository;
         _branchService = branchService;
+        _auditLog      = auditLog;
         _unitOfWork    = unitOfWork;
         _logger         = logger;
     }
@@ -47,10 +52,16 @@ internal sealed class UpdateSubscriptionPlanCommandHandler : ICommandHandler<Upd
             return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.NameRequired);
         }
 
-        if (request.Model.DurationMonths < 1)
+        if (request.Model.DurationMonths is < 1 or > 24)
         {
             _logger.LogInformation("UpdateSubscriptionPlan: rejected — duration invalid ({Duration})", request.Model.DurationMonths);
             return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.DurationInvalid);
+        }
+
+        if (request.Model.SessionsPerWeek is < 1 or > 14)
+        {
+            _logger.LogInformation("UpdateSubscriptionPlan: rejected — sessions per week invalid ({Sessions})", request.Model.SessionsPerWeek);
+            return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.SessionsInvalid);
         }
 
         if (request.Model.Price < 0)
@@ -90,9 +101,29 @@ internal sealed class UpdateSubscriptionPlanCommandHandler : ICommandHandler<Upd
             return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.NameAlreadyExists);
         }
 
+        // Duration is locked once the plan has been sold ("Quarterly" turning into 6 months would confuse staff,
+        // renewals and reports). Before the first sale it can still change.
+        if (plan.FirstSoldAt is not null && request.Model.DurationMonths != plan.DurationMonths)
+        {
+            _logger.LogInformation("UpdateSubscriptionPlan: rejected — duration is locked, plan {PlanId} was already sold", plan.Id);
+            return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.DurationLocked);
+        }
+
+        var oldPrice = plan.Price;
+
         _logger.LogInformation("UpdateSubscriptionPlan: applying update to plan {PlanId}", plan.Id);
         plan.ApplyUpdate(request.Model);
         _repository.Update(plan);
+
+        // Plan price changes are one of the actions the audit log records (docs/roles-and-permissions.md §4).
+        if (oldPrice != plan.Price)
+        {
+            _logger.LogInformation("UpdateSubscriptionPlan: price changed {OldPrice} → {NewPrice}, writing audit entry", oldPrice, plan.Price);
+            _auditLog.Add(AuditLogMappings.NewEntry(
+                plan.TenantId, plan.BranchId, "PlanPriceChanged", nameof(SubscriptionPlan), plan.Id.ToString(),
+                reason: null, before: new { price = oldPrice }, after: new { price = plan.Price },
+                request.Model.ModifiedByEmail, request.Model.ModifiedByName));
+        }
 
         _logger.LogInformation("UpdateSubscriptionPlan: saving changes");
         await _unitOfWork.SaveChangesAsync(cancellationToken);

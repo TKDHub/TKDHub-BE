@@ -21,4 +21,20 @@ public static class StudentErrors
     public static readonly Error ImageInvalidType      = new("Student.ImageInvalidType",       "Only JPEG, PNG, and WebP images are accepted.");
     public static readonly Error AlreadyFrozen         = new("Student.AlreadyFrozen",          "Student is already frozen.");
     public static readonly Error AlreadyActive         = new("Student.AlreadyActive",          "Student is already active.");
+
+    // ── Registration and profile (families, numbers, leaving) ────
+    public static readonly Error FamilyRequired        = new("Student.FamilyRequired",         "Either an existing family or the guardian details for a new family are required.");
+    public static readonly Error FamilyNotFound        = new("Student.FamilyNotFound",         "Family not found.");
+    public static readonly Error FamilyBranchMismatch  = new("Student.FamilyBranchMismatch",  "The family belongs to another branch. A brother at another branch gets his own family.");
+    public static readonly Error NameRequired          = new("Student.NameRequired",           "The student's name is required.");
+    public static readonly Error DateOfBirthInvalid    = new("Student.DateOfBirthInvalid",     "Date of birth must be in the past.");
+    public static readonly Error DuplicateStudent      = new("Student.DuplicateStudent",       "A student with the same name and date of birth is already registered at this branch.");
+    public static readonly Error CounterBusy           = new("Student.CounterBusy",            "Another student was registering at the same moment. Please try again.");
+    public static readonly Error AlreadyLeft           = new("Student.AlreadyLeft",            "The student is already marked as left the center.");
+    public static readonly Error NotLeft               = new("Student.NotLeft",                "The student has not left the center.");
+    public static readonly Error LeaveWhileFrozen      = new("Student.LeaveWhileFrozen",       "A frozen student cannot be marked as left. Unfreeze first.");
+    public static readonly Error LeaveReasonInvalid    = new("Student.LeaveReasonInvalid",     "The leave reason is not valid.");
+    public static readonly Error RankInvalid           = new("Student.RankInvalid",            "The rank is not valid.");
+    public static readonly Error NoteRequired          = new("Student.NoteRequired",           "A note is required for a rank correction.");
+    public static readonly Error NoSubscription        = new("Student.NoSubscription",         "The student has no subscription yet.");
 }

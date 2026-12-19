@@ -2,6 +2,7 @@ using Dojo.Application.Dtos.Students;
 using Dojo.Application.Models.Student;
 using Dojo.Domain.Entities;
 using Dojo.Domain.Enums;
+using Dojo.Domain.Services;
 using Shared.Domain.Enums;
 
 namespace Dojo.Application.Mappings.Students;
@@ -17,29 +18,62 @@ public static class StudentMappings
             Id                   = student.Id,
             TenantId             = student.TenantId,
             BranchId             = student.BranchId,
+            FamilyId             = student.FamilyId,
+            StudentNumber        = student.StudentNumber,
+            StudentNumberLabel   = StudentStatusCalculator.FormatNumber(student.StudentNumber),
             FirstName            = student.FirstName,
             LastName             = student.LastName,
             FullName             = student.FullName,
+            NameAr               = student.NameAr,
             Email                = student.Email,
             PhoneNumber          = student.PhoneNumber,
             DateOfBirth          = student.DateOfBirth,
             Gender               = student.Gender.ToString(),
+            JoinedOn             = student.JoinedOn,
             StartDate            = student.StartDate,
             EndDate              = student.EndDate,
             BeltLevel            = student.BeltLevel.ToString(),
             SubscriptionPlanId   = student.SubscriptionPlanId,
-            SubscriptionPlanName = student.SubscriptionPlan?.Name ?? string.Empty,
+            SubscriptionPlanName = student.SubscriptionPlan?.Name ?? student.CurrentPlanName ?? string.Empty,
+            CurrentEnrollmentId  = student.CurrentEnrollmentId,
+            CurrentPlanName      = student.CurrentPlanName,
+            HasBalanceDue        = student.HasBalanceDue,
             Price                = student.Price,
             Currency             = student.Currency,
             DurationMonths       = student.DurationMonths,
             ProfileImageUrl      = student.ProfileImageUrl,
             EmergencyContact     = student.EmergencyContact,
+            MedicalConditions    = student.MedicalConditions,
+            Allergies            = student.Allergies,
+            Medications          = student.Medications,
+            Injuries             = student.Injuries,
+            BloodType            = student.BloodType,
+            MedicalAlert         = HasMedicalAlert(student),
+            FederationId         = student.FederationId,
+            UniformSize          = student.UniformSize,
+            Notes                = student.Notes,
+            LeftOn               = student.LeftOn,
+            LeftReason           = student.LeftReason?.ToString(),
+            LeftNote             = student.LeftNote,
             Status               = ((StudentStatusEnum)student.StatusId).ToString(),
+            SubscriptionStatus   = StudentStatusCalculator.Compute(
+                                       student.EndDate,
+                                       student.JoinedOn,
+                                       student.LeftOn,
+                                       student.StatusId == (short)StudentStatusEnum.Frozen,
+                                       DateOnly.FromDateTime(DateTime.UtcNow)).ToString(),
             FrozenOn             = student.FrozenOn,
             FrozenByEmail        = student.FrozenByEmail,
             FrozenByName         = student.FrozenByName,
             RemainingDurationDays = student.RemainingDurationDays
         };
+
+    /// <summary>Anything filled in on the health fields shows the red Medical alert chip.</summary>
+    public static bool HasMedicalAlert(Student student)
+        => !string.IsNullOrWhiteSpace(student.MedicalConditions)
+        || !string.IsNullOrWhiteSpace(student.Allergies)
+        || !string.IsNullOrWhiteSpace(student.Medications)
+        || !string.IsNullOrWhiteSpace(student.Injuries);
 
     public static Student ToEntity(this StudentModel model, Guid branchId, Guid tenantId)
         => new()
@@ -52,6 +86,7 @@ public static class StudentMappings
             PhoneNumber        = model.PhoneNumber.Trim(),
             DateOfBirth        = model.DateOfBirth,
             Gender             = Enum.TryParse<GenderEnum>(model.Gender, ignoreCase: true, out var gender) ? gender : GenderEnum.Other,
+            JoinedOn           = model.StartDate,
             StartDate          = model.StartDate,
             EndDate            = model.StartDate.AddMonths(model.DurationMonths),
             BeltLevel          = Enum.TryParse<BeltLevelEnum>(model.BeltLevel, ignoreCase: true, out var belt) ? belt : BeltLevelEnum.White,

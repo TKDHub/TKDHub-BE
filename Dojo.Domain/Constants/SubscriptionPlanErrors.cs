@@ -14,4 +14,8 @@ public static class SubscriptionPlanErrors
     public static readonly Error TenantBranchMismatch = new("SubscriptionPlan.TenantBranchMismatch", "Branch does not belong to the specified tenant.");
     public static readonly Error AlreadyArchived    = new("SubscriptionPlan.AlreadyArchived",    "Subscription plan is already archived.");
     public static readonly Error AlreadyActive      = new("SubscriptionPlan.AlreadyActive",      "Subscription plan is already active.");
+    public static readonly Error DurationLocked     = new("SubscriptionPlan.DurationLocked",     "The duration is locked once a plan has been sold. Create a new plan instead.");
+    public static readonly Error SessionsInvalid    = new("SubscriptionPlan.SessionsInvalid",    "Sessions per week must be between 1 and 14, or empty for unlimited.");
+    public static readonly Error CopyNothing        = new("SubscriptionPlan.CopyNothing",        "Pick at least one plan and one branch to copy to.");
+    public static readonly Error CopySameBranch     = new("SubscriptionPlan.CopySameBranch",     "A plan cannot be copied into its own branch.");
 }

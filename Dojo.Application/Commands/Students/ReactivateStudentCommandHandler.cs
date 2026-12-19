@@ -71,8 +71,14 @@ internal sealed class ReactivateStudentCommandHandler : ICommandHandler<Reactiva
 
             default: // Inactive (soft-deleted) — re-register like a fresh CreateStudent
                 var planId = model.SubscriptionPlanId ?? student.SubscriptionPlanId;
+                if (planId is null)
+                {
+                    _logger.LogInformation("ReactivateStudent: student {StudentId} has no plan to re-register against", student.Id);
+                    return Result.Failure<StudentDto>(StudentErrors.NoActivePlans);
+                }
+
                 _logger.LogInformation("ReactivateStudent: re-registering inactive student {StudentId} against plan {PlanId}", student.Id, planId);
-                var plan = await _planRepository.GetByIdAsync(planId, cancellationToken);
+                var plan = await _planRepository.GetByIdAsync(planId.Value, cancellationToken);
                 if (plan is null)
                 {
                     _logger.LogInformation("ReactivateStudent: plan {PlanId} not found", planId);

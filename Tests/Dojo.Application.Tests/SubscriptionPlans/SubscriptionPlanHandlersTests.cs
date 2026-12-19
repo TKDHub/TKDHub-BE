@@ -136,7 +136,9 @@ public class UpdateSubscriptionPlanCommandHandlerTests
     private readonly IBranchService _branchService = Substitute.For<IBranchService>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 
-    private UpdateSubscriptionPlanCommandHandler CreateSut() => new(_plans, _branchService, _uow, NullLogger<UpdateSubscriptionPlanCommandHandler>.Instance);
+    private readonly IAuditLogRepository _auditLog = Substitute.For<IAuditLogRepository>();
+
+    private UpdateSubscriptionPlanCommandHandler CreateSut() => new(_plans, _branchService, _auditLog, _uow, NullLogger<UpdateSubscriptionPlanCommandHandler>.Instance);
 
     [Fact]
     public async Task Handle_WhenPlanIdNull_ReturnsNotFound()

@@ -44,18 +44,60 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         // ── Membership ───────────────────────────────────────────────
         builder.Property(s => s.StartDate).IsRequired();
 
-        builder.Property(s => s.EndDate).IsRequired();
+        // EndDate (the end of the latest subscription) and SubscriptionPlanId stay null until the first
+        // subscription is sold at checkout: a student can be registered before any plan is chosen.
+        builder.Property(s => s.EndDate);
+
+        builder.Property(s => s.JoinedOn);
 
         builder.Property(s => s.BeltLevel)
             .IsRequired()
             .HasConversion<short>();
 
-        builder.Property(s => s.SubscriptionPlanId).IsRequired();
+        builder.Property(s => s.SubscriptionPlanId);
 
         builder.HasOne(s => s.SubscriptionPlan)
             .WithMany(p => p.Students)
             .HasForeignKey(s => s.SubscriptionPlanId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);   // archiving a plan must not cascade-delete students
+
+        // ── Family and number ────────────────────────────────────────
+        builder.HasOne(s => s.Family)
+            .WithMany(f => f.Students)
+            .HasForeignKey(s => s.FamilyId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(s => s.FamilyId)
+            .HasDatabaseName("IX_Students_FamilyId");
+
+        builder.HasIndex(s => new { s.TenantId, s.StudentNumber })
+            .IsUnique()
+            .HasDatabaseName("IX_Students_TenantId_StudentNumber")
+            .HasFilter("\"StudentNumber\" IS NOT NULL");
+
+        builder.Property(s => s.NameAr).HasMaxLength(200);
+
+        // ── Summary of the latest subscription ───────────────────────
+        builder.Property(s => s.CurrentPlanName).HasMaxLength(200);
+        builder.Property(s => s.HasBalanceDue).HasDefaultValue(false);
+
+        // ── Health and safety ────────────────────────────────────────
+        builder.Property(s => s.MedicalConditions).HasMaxLength(1000);
+        builder.Property(s => s.Allergies).HasMaxLength(1000);
+        builder.Property(s => s.Medications).HasMaxLength(1000);
+        builder.Property(s => s.Injuries).HasMaxLength(1000);
+        builder.Property(s => s.BloodType).HasMaxLength(10);
+
+        // ── Taekwondo ────────────────────────────────────────────────
+        builder.Property(s => s.FederationId).HasMaxLength(50);
+        builder.Property(s => s.UniformSize).HasMaxLength(20);
+        builder.Property(s => s.Notes).HasMaxLength(1000);
+
+        // ── Left the center ──────────────────────────────────────────
+        builder.Property(s => s.LeftReason).HasConversion<short?>();
+        builder.Property(s => s.LeftNote).HasMaxLength(500);
 
         // Class ↔ Student relationship (one class has many students) is configured on the
         // Class side in ClassConfiguration; this index just speeds up roster lookups by class.
@@ -65,7 +107,7 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
         // ── Snapshot ─────────────────────────────────────────────────
         builder.Property(s => s.Price)
             .IsRequired()
-            .HasColumnType("decimal(18,2)");
+            .HasColumnType("decimal(18,3)");
 
         builder.Property(s => s.Currency)
             .IsRequired()

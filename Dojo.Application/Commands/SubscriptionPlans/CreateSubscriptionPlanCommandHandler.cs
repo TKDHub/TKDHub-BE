@@ -47,10 +47,16 @@ internal sealed class CreateSubscriptionPlanCommandHandler : ICommandHandler<Cre
             return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.NameRequired);
         }
 
-        if (request.Model.DurationMonths < 1)
+        if (request.Model.DurationMonths is < 1 or > 24)
         {
             _logger.LogInformation("CreateSubscriptionPlan: rejected — duration invalid ({Duration})", request.Model.DurationMonths);
             return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.DurationInvalid);
+        }
+
+        if (request.Model.SessionsPerWeek is < 1 or > 14)
+        {
+            _logger.LogInformation("CreateSubscriptionPlan: rejected — sessions per week invalid ({Sessions})", request.Model.SessionsPerWeek);
+            return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.SessionsInvalid);
         }
 
         if (request.Model.Price < 0)
@@ -87,6 +93,34 @@ internal sealed class CreateSubscriptionPlanCommandHandler : ICommandHandler<Cre
 
         _logger.LogInformation("CreateSubscriptionPlan: adding plan entity");
         _repository.Add(plan);
+
+        // "Also add to: ☐ Zarqa ☐ Irbid": an independent copy in each branch ticked, in the same save.
+        foreach (var targetBranchId in request.Model.AlsoAddToBranchIds.Where(b => b != Guid.Empty && b != request.BranchId).Distinct())
+        {
+            var target = await _branchService.GetBranchAsync(targetBranchId, cancellationToken);
+            if (target is null)
+            {
+                _logger.LogInformation("CreateSubscriptionPlan: extra branch {BranchId} not found", targetBranchId);
+                return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.BranchNotFound);
+            }
+
+            if (target.TenantId != request.TenantId)
+            {
+                _logger.LogInformation("CreateSubscriptionPlan: extra branch {BranchId} tenant mismatch", targetBranchId);
+                return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.TenantBranchMismatch);
+            }
+
+            // The request is scoped to one branch, so ask for the other branch's names explicitly.
+            var takenNames = await _repository.GetActiveNamesAsync(targetBranchId, cancellationToken);
+            if (takenNames.Contains(plan.Name))
+            {
+                _logger.LogInformation("CreateSubscriptionPlan: name {Name} already exists in extra branch {BranchId}", request.Model.Name, targetBranchId);
+                return Result.Failure<SubscriptionPlanDto>(SubscriptionPlanErrors.NameAlreadyExists);
+            }
+
+            _logger.LogInformation("CreateSubscriptionPlan: adding an independent copy in branch {BranchId}", targetBranchId);
+            _repository.Add(plan.CopyTo(targetBranchId, request.Model.CreatedByEmail, request.Model.CreatedByName));
+        }
 
         _logger.LogInformation("CreateSubscriptionPlan: saving changes");
         await _unitOfWork.SaveChangesAsync(cancellationToken);

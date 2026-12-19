@@ -124,7 +124,7 @@ public class CreateClassCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Kids Beginners", result.Value.Name);
-        Assert.Equal(["Monday", "Wednesday"], result.Value.Weekdays);
+        Assert.Equal([(int)DayOfWeek.Monday, (int)DayOfWeek.Wednesday], result.Value.Weekdays);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

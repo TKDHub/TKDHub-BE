@@ -53,8 +53,14 @@ internal sealed class FreezeStudentCommandHandler : ICommandHandler<FreezeStuden
             return Result.Failure<StudentDto>(StudentErrors.AlreadyFrozen);
         }
 
+        if (student.EndDate is null)
+        {
+            _logger.LogInformation("FreezeStudent: student {StudentId} has no subscription to freeze", student.Id);
+            return Result.Failure<StudentDto>(StudentErrors.NoSubscription);
+        }
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var remainingDays = Math.Max(0, student.EndDate.DayNumber - today.DayNumber);
+        var remainingDays = Math.Max(0, student.EndDate.Value.DayNumber - today.DayNumber);
         _logger.LogInformation("FreezeStudent: snapshotting {RemainingDays} remaining day(s) for student {StudentId}", remainingDays, student.Id);
 
         student.RemainingDurationDays = remainingDays;

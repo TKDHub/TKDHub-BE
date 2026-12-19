@@ -243,6 +243,105 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         return Ok(result.Value);
     }
 
+    // ── Spec-style registration and lifecycle (docs/students-and-billing.md §6–7) ───────────────────
+
+    /// <summary>
+    /// Registers a student into a family: an existing family, a new one (name and guardians) or "pays for themselves".
+    /// Takes the next student number (S-00124) and returns the student with no subscription yet; sell one in Checkout.
+    /// </summary>
+    [HttpPost("register")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(StudentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RegisterStudent(
+        [FromBody] RegisterStudentModel model,
+        CancellationToken cancellationToken = default)
+    {
+        model = model with { CreatedByEmail = GetUserEmailFromClaims(), CreatedByName = GetUserNameFromClaims() };
+
+        var result = await sender.Send(new RegisterStudentCommand(model, branchContext.BranchId, tenantContext.TenantId), cancellationToken);
+        return result.IsFailure
+            ? ToProblem(result.Error)
+            : CreatedAtAction(nameof(GetStudentById), new { id = result.Value.Id }, result.Value);
+    }
+
+    /// <summary>Edits a student's profile (name, birth date, rank, health, notes, …). Not the subscription or the family.</summary>
+    [HttpPut("{id:guid}/profile")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(StudentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateStudentProfile(
+        Guid id,
+        [FromBody] UpdateStudentProfileModel model,
+        CancellationToken cancellationToken = default)
+    {
+        model = model with { StudentId = id, ModifiedByEmail = GetUserEmailFromClaims(), ModifiedByName = GetUserNameFromClaims() };
+
+        var result = await sender.Send(new UpdateStudentProfileCommand(model), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>Marks a student as having left the center, with a reason from the fixed list. Not while frozen.</summary>
+    [HttpPost("{id:guid}/leave")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(StudentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> MarkStudentLeft(
+        Guid id,
+        [FromBody] MarkStudentLeftModel model,
+        CancellationToken cancellationToken = default)
+    {
+        model = model with { StudentId = id, ModifiedByEmail = GetUserEmailFromClaims(), ModifiedByName = GetUserNameFromClaims() };
+
+        var result = await sender.Send(new MarkStudentLeftCommand(model), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>Brings a student who left back to the center (their subscription, if any, is untouched).</summary>
+    [HttpPost("{id:guid}/return")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(StudentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ReturnStudentToCenter(Guid id, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(
+            new ReturnStudentToCenterCommand(id, GetUserEmailFromClaims(), GetUserNameFromClaims()), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>Corrects a student's belt/rank outside an exam. A note is required and the correction is audited.</summary>
+    [HttpPost("{id:guid}/rank")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(StudentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CorrectStudentRank(
+        Guid id,
+        [FromBody] CorrectRankModel model,
+        CancellationToken cancellationToken = default)
+    {
+        model = model with { StudentId = id, ModifiedByEmail = GetUserEmailFromClaims(), ModifiedByName = GetUserNameFromClaims() };
+
+        var result = await sender.Send(new CorrectStudentRankCommand(model), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>The student's belt/rank history: initial rank, corrections and exam results.</summary>
+    [HttpGet("{id:guid}/rank-history")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(List<RankHistoryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetStudentRankHistory(Guid id, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new GetStudentRankHistoryQuery(id), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
     /// <summary>Returns a paginated activity log (create/update/freeze/class changes/etc.) for a single student.</summary>
     [HttpPost("{id:guid}/activity-logs/search")]
     [RequireSuperAdminOrBranchAdmin]

@@ -11,5 +11,10 @@ public enum StudentActivityType : short
     AddedToClass         = 7,
     RemovedFromClass     = 8,
     MovedClass           = 9,
-    ExpiredAutomatically = 10
+    ExpiredAutomatically = 10,
+    MarkedAsLeft         = 11,
+    ReturnedToCenter     = 12,
+    RankCorrected        = 13,
+    SubscriptionSold     = 14,
+    SubscriptionCancelled = 15
 }

@@ -57,6 +57,29 @@ internal sealed class SubscriptionPlanRepository : ISubscriptionPlanRepository
               && (excludeId == null || p.Id != excludeId.Value),
             cancellationToken);
 
+    public async Task<List<SubscriptionPlan>> GetByIdsAcrossBranchesAsync(
+        IEnumerable<Guid> ids, Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        var list = ids.ToList();
+        return await _dbContext.SubscriptionPlans
+            .IgnoreQueryFilters()
+            .Where(p => list.Contains(p.Id)
+                     && p.TenantId == tenantId
+                     && p.StatusId != (short)EntityStatusEnum.Deleted)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<HashSet<string>> GetActiveNamesAsync(Guid branchId, CancellationToken cancellationToken = default)
+    {
+        var names = await _dbContext.SubscriptionPlans
+            .IgnoreQueryFilters()
+            .Where(p => p.BranchId == branchId && p.StatusId == (short)EntityStatusEnum.Active)
+            .Select(p => p.Name)
+            .ToListAsync(cancellationToken);
+
+        return names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     public void Add(SubscriptionPlan plan)    => _dbContext.SubscriptionPlans.Add(plan);
     public void Update(SubscriptionPlan plan) => _dbContext.SubscriptionPlans.Update(plan);
 }

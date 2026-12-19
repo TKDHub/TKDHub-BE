@@ -1,4 +1,5 @@
 using Dojo.Application.Services;
+using Dojo.Application.Services.Checkout;
 using Dojo.Domain.Repositories;
 using Dojo.Infrastructure.Persistence;
 using Dojo.Infrastructure.Persistence.Repositories;
@@ -7,6 +8,7 @@ using Dojo.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Shared.Application.Contracts;
 using Shared.Infrastructure.Extensions;
 using Shared.Infrastructure.Persistence.Repositories;
@@ -28,6 +30,21 @@ namespace Dojo.Infrastructure
             services.AddScoped<IOutcomeInvoiceRepository, OutcomeInvoiceRepository>();
             services.AddScoped<IClassRepository, ClassRepository>();
             services.AddScoped<IStudentActivityLogRepository, StudentActivityLogRepository>();
+
+            // Billing (docs/students-and-billing.md)
+            services.AddScoped<IBillingSettingsRepository, BillingSettingsRepository>();
+            services.AddScoped<IDocumentCounterRepository, DocumentCounterRepository>();
+            services.AddScoped<IFamilyRepository, FamilyRepository>();
+            services.AddScoped<IEnrollmentRepository, EnrollmentRepository>();
+            services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+            services.AddScoped<IPaymentRepository, PaymentRepository>();
+            services.AddScoped<IExpenseRepository, ExpenseRepository>();
+            services.AddScoped<IAuditLogRepository, AuditLogRepository>();
+            services.AddScoped<IStudentRankHistoryRepository, StudentRankHistoryRepository>();
+
+            // Checkout pricing shared by the live quote and Confirm, and the clock they read "today" from
+            services.TryAddSingleton(TimeProvider.System);
+            services.AddScoped<CheckoutPlanner>();
             services.AddScoped<IUnitOfWork, UnitOfWork<DojoDbContext>>();
 
             // Identity service clients

@@ -117,6 +117,25 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
         return Ok(result.Value);
     }
 
+    /// <summary>
+    /// Copies plans from the current branch to other branches (as new plans with their own history). Owner only.
+    /// Plans whose name already exists at the target are skipped.
+    /// </summary>
+    [HttpPost("copy")]
+    [RequireSuperAdmin]
+    [ProducesResponseType(typeof(List<SubscriptionPlanDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CopySubscriptionPlans(
+        [FromBody] CopyPlansModel model,
+        CancellationToken cancellationToken = default)
+    {
+        model = model with { CreatedByEmail = GetUserEmailFromClaims(), CreatedByName = GetUserNameFromClaims() };
+
+        var result = await sender.Send(new CopySubscriptionPlansCommand(model, tenantContext.TenantId), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : StatusCode(StatusCodes.Status201Created, result.Value);
+    }
+
     /// <summary>Restores an archived subscription plan back to active.</summary>
     [HttpPatch("{id:guid}/restore")]
     [RequireSuperAdminOrBranchAdmin]

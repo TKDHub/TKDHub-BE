@@ -17,9 +17,13 @@ public sealed class SubscriptionPlanModelValidator : AbstractValidator<Subscript
             .When(x => !string.IsNullOrWhiteSpace(x.Description));
 
         RuleFor(x => x.DurationMonths)
-            .GreaterThanOrEqualTo(1).WithMessage(SubscriptionPlanValidationMessages.DurationInvalid);
+            .InclusiveBetween(1, 24).WithMessage(SubscriptionPlanValidationMessages.DurationInvalid);
 
         RuleFor(x => x.Price)
             .GreaterThanOrEqualTo(0).WithMessage(SubscriptionPlanValidationMessages.PriceInvalid);
+
+        RuleFor(x => x.SessionsPerWeek)
+            .InclusiveBetween(1, 14).WithMessage(SubscriptionPlanValidationMessages.SessionsInvalid)
+            .When(x => x.SessionsPerWeek.HasValue);
     }
 }

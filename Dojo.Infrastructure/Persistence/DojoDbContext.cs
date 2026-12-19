@@ -21,6 +21,21 @@ public sealed class DojoDbContext : BaseDbContext
     public DbSet<Class>              Classes             { get; set; }
     public DbSet<StudentActivityLog> StudentActivityLogs { get; set; }
 
+    // ── Billing (docs/students-and-billing.md) ───────────────────
+    public DbSet<BillingSettings>      BillingSettings      { get; set; }
+    public DbSet<DiscountReason>       DiscountReasons      { get; set; }
+    public DbSet<BranchBillingConfig>  BranchBillingConfigs { get; set; }
+    public DbSet<DocumentCounter>      DocumentCounters     { get; set; }
+    public DbSet<Family>               Families             { get; set; }
+    public DbSet<FamilyGuardian>       FamilyGuardians      { get; set; }
+    public DbSet<Enrollment>           Enrollments          { get; set; }
+    public DbSet<Invoice>              Invoices             { get; set; }
+    public DbSet<InvoiceLine>          InvoiceLines         { get; set; }
+    public DbSet<Payment>              Payments             { get; set; }
+    public DbSet<Expense>              Expenses             { get; set; }
+    public DbSet<AuditLogEntry>        AuditLog             { get; set; }
+    public DbSet<StudentRankHistory>   StudentRankHistory   { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(DojoDbContext).Assembly);

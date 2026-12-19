@@ -77,8 +77,50 @@ internal sealed class StudentRepository : IStudentRepository
     public async Task<List<Student>> GetExpiredActiveStudentsAsync(DateOnly asOf, CancellationToken cancellationToken = default)
         => await _dbContext.Students
             .IgnoreQueryFilters()
-            .Where(s => s.StatusId == (short)StudentStatusEnum.Active && s.EndDate < asOf)
+            .Where(s => s.StatusId == (short)StudentStatusEnum.Active && s.EndDate != null && s.EndDate < asOf)
             .ToListAsync(cancellationToken);
+
+    public async Task<List<Student>> GetByIdsAnyStatusAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        var list = ids.ToList();
+        return await _dbContext.Students
+            .Include(s => s.SubscriptionPlan)
+            .Where(s => list.Contains(s.Id))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Student>> GetByFamilyAsync(Guid familyId, CancellationToken cancellationToken = default)
+        => await _dbContext.Students
+            .Where(s => s.FamilyId == familyId)
+            .OrderBy(s => s.FirstName).ThenBy(s => s.LastName)
+            .ToListAsync(cancellationToken);
+
+    public async Task<PagedResult<Student>> GetPagedAllAsync(PagedRequest request, Guid? branchId = null, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.Students.AsQueryable();
+
+        if (branchId.HasValue)
+            query = query.Where(s => s.BranchId == branchId.Value);
+
+        return await query
+            .OrderBy(s => s.LastName).ThenBy(s => s.FirstName)
+            .ToPagedResultAsync(request, cancellationToken);
+    }
+
+    public async Task<bool> ExistsByNameAndBirthAsync(
+        string firstName, string lastName, DateOnly dateOfBirth, Guid branchId, Guid? excludeId, CancellationToken cancellationToken = default)
+    {
+        var first = firstName.Trim().ToLower();
+        var last  = lastName.Trim().ToLower();
+
+        return await _dbContext.Students.AnyAsync(
+            s => s.BranchId == branchId
+              && s.DateOfBirth == dateOfBirth
+              && s.FirstName.ToLower() == first
+              && s.LastName.ToLower() == last
+              && (excludeId == null || s.Id != excludeId.Value),
+            cancellationToken);
+    }
 
     public async Task<bool> ExistsByEmailAsync(string email, Guid? excludeId, CancellationToken cancellationToken = default)
         => await _dbContext.Students

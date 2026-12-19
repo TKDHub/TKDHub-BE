@@ -31,7 +31,11 @@ internal sealed class SubscriptionPlanConfiguration : IEntityTypeConfiguration<S
 
         builder.Property(p => p.Price)
             .IsRequired()
-            .HasColumnType("decimal(18,2)");
+            .HasColumnType("decimal(18,3)");
+
+        builder.Property(p => p.SessionsPerWeek);
+        builder.Property(p => p.CopiedFromPlanId);
+        builder.Property(p => p.FirstSoldAt);
 
         builder.Property(p => p.StatusId).IsRequired();
         builder.Property(p => p.CreatedOn).IsRequired();
