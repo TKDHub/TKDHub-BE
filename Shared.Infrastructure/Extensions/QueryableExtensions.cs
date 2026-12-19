@@ -61,6 +61,10 @@ namespace Shared.Infrastructure.Extensions
             if (string.IsNullOrWhiteSpace(filter.Column) || string.IsNullOrWhiteSpace(filter.Value))
                 return query;
 
+            // A NUL character cannot be stored or compared in PostgreSQL text (the driver fails mid-protocol → 500).
+            if (filter.Value.Contains('\0'))
+                return query;
+
             var parameter = Expression.Parameter(typeof(T), "x");
 
             // Resolve the (possibly nested) column, requiring every hop to be whitelisted.
@@ -83,6 +87,11 @@ namespace Shared.Infrastructure.Extensions
 
             // A nullable column (Guid?, DateTime?, int?) must be compared with a constant of the same nullable
             // type: Expression.Equal(Guid?, Guid) is not defined and used to surface as a 500.
+            // An operator that makes no sense for the column's type (string > "x", Contains on a decimal) is skipped,
+            // like an unknown column or an unparseable value, instead of throwing out of the expression builder.
+            if (!IsOperatorSupported(filter.Operator, propertyType))
+                return query;
+
             var constant = Expression.Constant(typedValue, property.Type);
 
             Expression comparison = filter.Operator switch
@@ -157,11 +166,38 @@ namespace Shared.Infrastructure.Extensions
             if (targetType == typeof(Guid))
                 return Guid.Parse(value);
 
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+            if (targetType == typeof(DateOnly))
+                return DateOnly.Parse(value, culture);
+
+            if (targetType == typeof(TimeOnly))
+                return TimeOnly.Parse(value, culture);
+
+            // Npgsql only accepts UTC for timestamptz, so a value without an offset is read as UTC.
+            if (targetType == typeof(DateTimeOffset))
+                return DateTimeOffset.Parse(value, culture, System.Globalization.DateTimeStyles.AssumeUniversal).ToUniversalTime();
+
+            if (targetType == typeof(DateTime))
+                return DateTime.SpecifyKind(DateTime.Parse(value, culture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal), DateTimeKind.Utc);
+
+            if (targetType == typeof(bool))
+                return bool.Parse(value);
+
             if (targetType.IsEnum)
                 return Enum.Parse(targetType, value, ignoreCase: true);
 
             return Convert.ChangeType(value, targetType);
         }
+
+        private static bool IsOperatorSupported(FilterOperator op, Type type) => op switch
+        {
+            FilterOperator.Equals or FilterOperator.NotEquals => true,
+            FilterOperator.Contains or FilterOperator.StartsWith or FilterOperator.EndsWith => type == typeof(string),
+            FilterOperator.GreaterThan or FilterOperator.LessThan or FilterOperator.GreaterThanOrEqual or FilterOperator.LessThanOrEqual
+                => type != typeof(string) && type != typeof(bool) && type != typeof(Guid) && !type.IsEnum,
+            _ => false
+        };
 
         // Builds a string method call expression (Contains / StartsWith / EndsWith)
         private static Expression BuildStringMethod(Expression property, Expression constant, string methodName)
