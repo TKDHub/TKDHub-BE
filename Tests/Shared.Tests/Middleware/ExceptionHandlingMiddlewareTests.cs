@@ -50,6 +50,31 @@ public class ExceptionHandlingMiddlewareTests
         return (response, errorLogService);
     }
 
+    [Theory]
+    [InlineData("22001")] // text longer than the column
+    [InlineData("22021")] // NUL / invalid UTF-8 byte
+    [InlineData("22003")] // number out of range
+    public async Task PostgresInvalidInputFault_MapsTo400_NotAServerError(string sqlState)
+    {
+        var inner = new Npgsql.PostgresException("value rejected", "ERROR", "ERROR", sqlState);
+        var wrapped = new Microsoft.EntityFrameworkCore.DbUpdateException("An error occurred while saving the entity changes.", inner);
+
+        var (response, _) = await SendAsync(wrapped);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task OtherPostgresFault_StaysA500()
+    {
+        var inner = new Npgsql.PostgresException("deadlock", "ERROR", "ERROR", "40P01");
+        var wrapped = new Microsoft.EntityFrameworkCore.DbUpdateException("save failed", inner);
+
+        var (response, _) = await SendAsync(wrapped);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
+
     [Fact]
     public async Task NotFoundException_MapsTo404WithProblemDetailsBody()
     {

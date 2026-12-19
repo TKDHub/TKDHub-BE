@@ -71,6 +71,7 @@ namespace Shared.Infrastructure.Middleware
                     BusinessRuleException => "Warning",
                     UnauthorizedException => "Warning",
                     ForbiddenException    => "Warning",
+                    _ when IsInvalidInputFault(exception) => "Warning",
                     _                     => "Error"
                 };
 
@@ -166,6 +167,14 @@ namespace Shared.Infrastructure.Middleware
                     context.Request.Path,
                     traceId),
 
+                _ when IsInvalidInputFault(exception) => CreateErrorResponse(
+                    "https://tools.ietf.org/html/rfc7231#section-6.5.1",
+                    "Validation Error",
+                    (int)HttpStatusCode.BadRequest,
+                    "A value is too long, out of range or contains characters that are not allowed (such as a NUL character).",
+                    context.Request.Path,
+                    traceId),
+
                 DomainException domainEx => CreateErrorResponse(
                     "https://tools.ietf.org/html/rfc7231#section-6.5.1",
                     "Domain Error",
@@ -202,8 +211,24 @@ namespace Shared.Infrastructure.Middleware
                 UnauthorizedException => (int)HttpStatusCode.Unauthorized,
                 ForbiddenException => (int)HttpStatusCode.Forbidden,
                 DomainException => (int)HttpStatusCode.BadRequest,
+                _ when IsInvalidInputFault(exception) => (int)HttpStatusCode.BadRequest,
                 _ => (int)HttpStatusCode.InternalServerError
             };
+        }
+
+        /// <summary>
+        /// PostgreSQL rejected the data itself, not the server: a text longer than its column (22001), a NUL or other
+        /// invalid UTF-8 byte (22021), a number out of range (22003). That is the caller's input, so a 400, not a 500.
+        /// </summary>
+        private static bool IsInvalidInputFault(Exception exception)
+        {
+            for (var e = exception; e is not null; e = e.InnerException)
+            {
+                if (e is Npgsql.PostgresException { SqlState: "22001" or "22021" or "22003" or "22P05" })
+                    return true;
+            }
+
+            return false;
         }
 
         private static ErrorResponse CreateErrorResponse(
