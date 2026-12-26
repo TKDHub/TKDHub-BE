@@ -46,6 +46,8 @@ services:
       JwtSettings__Issuer: IdentityAPI-Dev
       JwtSettings__Audience: MicroservicesUsers-Dev
       JwtSettings__ExpiryMinutes: "60"
+      AllowedOrigins__0: https://admin.167-235-252-229.sslip.io
+      AllowedOrigins__1: http://localhost:4200
     expose:
       - "8080"
 
@@ -104,12 +106,20 @@ services:
       RestKeySettings__Key: ${REST_KEY}
       RestKeySettings__HeaderName: X-Rest-Key
 
+  admin-panel:
+    build:
+      context: ./admin-panel
+    restart: unless-stopped
+    expose:
+      - "80"
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
       - dojo-api
       - identity-api
+      - admin-panel
     ports:
       - "80:80"
       - "443:443"

@@ -10,7 +10,13 @@ export interface Connection {
 /** Where the Identity API lives and the shared key it expects. Kept in the browser, never in the repo. */
 @Injectable({ providedIn: 'root' })
 export class ConnectionService {
-  private readonly defaults: Connection = { identityUrl: 'http://localhost:5106', restKey: '' };
+  /** On a deployed host named admin.<domain> the API is assumed to be identity.<domain>. */
+  private readonly defaults: Connection = {
+    identityUrl: location.hostname.startsWith('admin.')
+      ? `${location.protocol}//identity.${location.hostname.slice('admin.'.length)}`
+      : 'http://localhost:5106',
+    restKey: '',
+  };
   readonly value = signal<Connection>(this.load());
 
   private load(): Connection {

@@ -5,3 +5,7 @@ dojo.167-235-252-229.sslip.io {
 identity.167-235-252-229.sslip.io {
     reverse_proxy identity-api:8080
 }
+
+admin.167-235-252-229.sslip.io {
+    reverse_proxy admin-panel:80
+}
