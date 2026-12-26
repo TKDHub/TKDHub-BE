@@ -1,38 +1,18 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable } from '@angular/core';
+import { environment } from '../../environments/environment';
 
-const KEY = 'tkdhub.admin.connection';
-
-export interface Connection {
-  identityUrl: string;
-  restKey: string;
-}
-
-/** Where the Identity API lives and the shared key it expects. Kept in the browser, never in the repo. */
+/** Where the Identity API lives and the shared key it expects. Nothing here is user-editable. */
 @Injectable({ providedIn: 'root' })
 export class ConnectionService {
-  /** On a deployed host named admin.<domain> the API is assumed to be identity.<domain>. */
-  private readonly defaults: Connection = {
-    identityUrl: location.hostname.startsWith('admin.')
-      ? `${location.protocol}//identity.${location.hostname.slice('admin.'.length)}`
-      : 'http://localhost:5106',
-    restKey: '',
-  };
-  readonly value = signal<Connection>(this.load());
+  /** Hosted as admin.<domain> → the API is identity.<domain>; anywhere else (local dev) → localhost:5106. */
+  readonly url = location.hostname.startsWith('admin.')
+    ? `${location.protocol}//identity.${location.hostname.slice('admin.'.length)}`
+    : 'http://localhost:5106';
 
-  private load(): Connection {
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) return { ...this.defaults, ...JSON.parse(raw) };
-    } catch { /* ignore */ }
-    return { ...this.defaults };
+  readonly restKey = environment.restKey;
+
+  constructor() {
+    // Older builds let people type these in; drop what they stored.
+    try { localStorage.removeItem('tkdhub.admin.connection'); } catch { /* ignore */ }
   }
-
-  save(next: Connection): void {
-    const clean = { identityUrl: next.identityUrl.trim().replace(/\/+$/, ''), restKey: next.restKey.trim() };
-    this.value.set(clean);
-    localStorage.setItem(KEY, JSON.stringify(clean));
-  }
-
-  get url(): string { return this.value().identityUrl; }
-  get restKey(): string { return this.value().restKey; }
 }

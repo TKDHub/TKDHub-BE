@@ -48,11 +48,9 @@ import { IconComponent } from '../ui/icon';
 
         <section class="card pad col">
           <h3>Connection</h3>
-          <div class="field"><label>Identity API URL</label><input class="input" [(ngModel)]="url"></div>
-          <div class="field"><label>REST key <span class="hint">X-Rest-Key</span></label><input class="input" type="password" [(ngModel)]="key" autocomplete="off"></div>
-          <div class="row"><button class="btn" (click)="save()"><ui-icon name="check" [size]="16" />Save &amp; test</button>
+          <div class="kv"><span>Identity API</span><code>{{ conn.url }}</code></div>
+          <div class="row"><button class="btn" (click)="test()"><ui-icon name="activity" [size]="16" />Test connection</button>
             @if (state()) { <span class="hint" [style.color]="ok() ? 'var(--ok)' : '#ff6b75'">{{ state() }}</span> }</div>
-          <p class="hint">Stored in this browser only. Anyone who can open this panel's developer tools can read it, so keep the panel on a trusted machine.</p>
         </section>
       </div>
     </div>`,
@@ -67,21 +65,19 @@ import { IconComponent } from '../ui/icon';
 export class SettingsComponent {
   readonly auth = inject(AuthService);
   readonly theme = inject(ThemeService);
-  private readonly conn = inject(ConnectionService);
+  readonly conn = inject(ConnectionService);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
 
-  url = this.conn.url; key = this.conn.restKey;
   oldPw = ''; newPw = ''; newPw2 = '';
   readonly state = signal(''); readonly ok = signal(false);
   readonly pwErr = signal(''); readonly pwBusy = signal(false);
 
   expires() { const e = this.auth.session()?.expiresAt; return e ? new Date(e).toLocaleString() : '—'; }
 
-  async save() {
-    this.conn.save({ identityUrl: this.url, restKey: this.key });
+  async test() {
     this.state.set('Checking…');
-    try { await this.api.health(); this.ok.set(true); this.state.set('Connected.'); } catch { this.ok.set(false); this.state.set('Could not reach that URL.'); }
+    try { await this.api.health(); this.ok.set(true); this.state.set('Connected.'); } catch { this.ok.set(false); this.state.set('Could not reach the API.'); }
   }
 
   async changePw() {

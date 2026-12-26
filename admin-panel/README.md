@@ -12,8 +12,14 @@ npm start            # http://localhost:4200
 ```
 
 Start the Identity API on `http://localhost:5106` (its `AllowedOrigins` already includes `http://localhost:4200`).
-On the sign-in screen open **Connection**, enter the API URL and the service's `X-Rest-Key`, then sign in.
-Both are kept in the browser's local storage — never in the repository.
+The panel talks to `http://localhost:5106` locally and to `identity.<domain>` when served from `admin.<domain>`.
+
+New centers sign up at `/signup`: it creates the tenant, the owner account and (optionally) a first branch, then signs in.
+
+### REST key
+The Identity API's `X-Rest-Key` is built into the bundle from `src/environments/environment.ts` (the local dev key).
+The Docker build overrides it with the `REST_KEY` build argument, which `docker-compose.yml` takes from the server's `.env`.
+It is visible to anyone who opens the site, so it only keeps casual clients out; authorization is the JWT.
 
 ## What it does
 

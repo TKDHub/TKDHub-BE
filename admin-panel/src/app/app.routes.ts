@@ -4,6 +4,7 @@ import { ShellComponent } from './layout/shell';
 
 export const routes: Routes = [
   { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./pages/login').then(m => m.LoginComponent), title: 'Sign in · TKDHub Admin' },
+  { path: 'signup', canActivate: [guestGuard], loadComponent: () => import('./pages/signup').then(m => m.SignupComponent), title: 'Create your center · TKDHub Admin' },
   {
     path: '', component: ShellComponent, canActivate: [authGuard],
     children: [

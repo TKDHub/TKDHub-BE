@@ -109,6 +109,8 @@ services:
   admin-panel:
     build:
       context: ./admin-panel
+      args:
+        REST_KEY: ${REST_KEY}
     restart: unless-stopped
     expose:
       - "80"
