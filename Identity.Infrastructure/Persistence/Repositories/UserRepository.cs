@@ -73,9 +73,11 @@ internal sealed class UserRepository : IUserRepository
 
     public async Task<PagedResult<User>> GetPagedAsync(PagedRequest request, CancellationToken cancellationToken = default)
     {
+        var callerIsRoot = _dbContext.CallerIsRoot;
         return await _dbContext.Users
             .Include(u => u.UserRoles)
             .Include(u => u.Branches.Where(b => b.StatusId == (short)EntityStatusEnum.Active))
+            .Where(u => callerIsRoot || !u.UserRoles.Any(r => r.RoleId == UserRoleEnum.Root))
             // Inactive accounts stay listed so an admin can find and reactivate them; only deleted ones are hidden.
             .Where(u => u.StatusId != (short)EntityStatusEnum.Deleted)
             .ToPagedResultAsync(request, cancellationToken);

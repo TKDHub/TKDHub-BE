@@ -23,7 +23,9 @@ public sealed class RequireSuperAdminAttribute : Attribute, IAsyncActionFilter
 
         var roleClaims = user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToHashSet();
 
-        if (!roleClaims.Contains(((short)UserRoleEnum.SuberAdmin).ToString()))
+        // Root sits above the tenant owner and may do everything an owner can.
+        if (!roleClaims.Contains(((short)UserRoleEnum.SuberAdmin).ToString())
+            && !roleClaims.Contains(((short)UserRoleEnum.Root).ToString()))
         {
             context.Result = new ForbidResult();
             return;

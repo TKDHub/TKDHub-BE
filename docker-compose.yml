@@ -48,6 +48,10 @@ services:
       JwtSettings__ExpiryMinutes: "60"
       AllowedOrigins__0: https://admin.167-235-252-229.sslip.io
       AllowedOrigins__1: http://localhost:4200
+      # Platform Root account, created once at startup when a password is set (see README / .env).
+      RootUser__Username: ${ROOT_USERNAME:-root}
+      RootUser__Email: ${ROOT_EMAIL:-root@tkdhub.local}
+      RootUser__Password: ${ROOT_PASSWORD:-}
     expose:
       - "8080"
 

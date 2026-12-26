@@ -8,6 +8,7 @@ using Identity.Domain.Entities;
 using Shared.Domain.Enums;
 using Identity.Domain.Repositories;
 using Microsoft.Extensions.Logging;
+using Shared.Application.Contracts;
 using Shared.Application.Messaging;
 using Shared.Domain.Primitives;
 
@@ -22,6 +23,7 @@ namespace Identity.Application.Commands.Authentications
         private readonly IBranchRepository _branchRepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IUserContext _userContext;
         private readonly ILogger<RegisterCommandHandler> _logger;
 
         public RegisterCommandHandler(
@@ -30,6 +32,7 @@ namespace Identity.Application.Commands.Authentications
             IBranchRepository branchRepository,
             IPasswordHasher passwordHasher,
             IUnitOfWork unitOfWork,
+            IUserContext userContext,
             ILogger<RegisterCommandHandler> logger)
         {
             _userRepository = userRepository;
@@ -37,6 +40,7 @@ namespace Identity.Application.Commands.Authentications
             _branchRepository = branchRepository;
             _passwordHasher = passwordHasher;
             _unitOfWork = unitOfWork;
+            _userContext = userContext;
             _logger = logger;
         }
 
@@ -60,6 +64,19 @@ namespace Identity.Application.Commands.Authentications
             {
                 _logger.LogInformation("Register: rejected — invalid email format");
                 return Result.Failure<RegisterDto>(UserErrors.InvalidEmailFormat);
+            }
+
+            if (request.model.Roles.Contains(UserRoleEnum.Root) && !_userContext.IsRoot)
+            {
+                _logger.LogInformation("Register: rejected — only Root can create a Root user");
+                return Result.Failure<RegisterDto>(UserErrors.Forbidden);
+            }
+
+            // A signed-in non-Root caller (a center owner) may only add people to their own center.
+            if (!_userContext.IsRoot && _userContext.CallerTenantId is { } callerTenant && callerTenant != request.model.TenantId)
+            {
+                _logger.LogInformation("Register: rejected — caller {CallerTenant} tried to add a user to tenant {TenantId}", callerTenant, request.model.TenantId);
+                return Result.Failure<RegisterDto>(UserErrors.Forbidden);
             }
 
             var tenant = await _tenantRepository.GetByIdAsync(request.model.TenantId, cancellationToken);

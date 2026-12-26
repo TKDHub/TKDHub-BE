@@ -46,6 +46,7 @@ namespace Identity.API.Extensions
         public static IApplicationBuilder UseIdentityApiMiddleware(this IApplicationBuilder app, IWebHostEnvironment env, ApiInfo info)
         {
             app.ApplyMigrations<IdentityDbContext>();
+            app.SeedRootUser();
             app.UseSharedApiMiddleware(env, info);
             app.UseRateLimiter();
 

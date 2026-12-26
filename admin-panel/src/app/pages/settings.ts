@@ -1,3 +1,4 @@
+import { TranslatePipe, tr } from '../core/i18n';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
@@ -8,14 +9,15 @@ import { ToastService } from '../core/toast.service';
 import { errorMessage } from '../core/util';
 import { AvatarComponent, RoleChipComponent } from '../ui/bits';
 import { IconComponent } from '../ui/icon';
+import { LangToggleComponent } from '../ui/lang-toggle';
 
 @Component({
   selector: 'app-settings',
-  imports: [FormsModule, IconComponent, AvatarComponent, RoleChipComponent],
+  imports: [FormsModule, IconComponent, AvatarComponent, RoleChipComponent, LangToggleComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <div class="page-head"><div><h1>Settings</h1><p>Your account, appearance and the connection to the Identity API.</p></div></div>
+      <div class="page-head"><div><h1>{{ 'Settings' | t }}</h1><p>{{ 'Your account, appearance and the connection to the Identity API.' | t }}</p></div></div>
       <div class="cols">
         <section class="card pad col">
           <div class="row" style="gap:16px">
@@ -24,32 +26,34 @@ import { IconComponent } from '../ui/icon';
               <div class="row wrap" style="gap:6px;margin-top:8px">@for (r of auth.session()?.roles ?? []; track r) { <ui-role-chip [role]="r" /> }</div></div>
           </div>
           <hr class="divider">
-          <div class="kv"><span>Organization</span><b>{{ auth.session()?.tenant?.name }}</b><span>Subdomain</span><code>{{ auth.session()?.tenant?.subdomain }}</code>
-            <span>Session expires</span><b>{{ expires() }}</b></div>
-          <button class="btn danger" (click)="auth.logout()"><ui-icon name="logout" [size]="16" />Sign out</button>
+          <div class="kv"><span>{{ 'Organization' | t }}</span><b>{{ auth.session()?.tenant?.name }}</b><span>{{ 'Subdomain' | t }}</span><code>{{ auth.session()?.tenant?.subdomain }}</code>
+            <span>{{ 'Session expires' | t }}</span><b>{{ expires() }}</b></div>
+          <button class="btn danger" (click)="auth.logout()"><ui-icon name="logout" [size]="16" />{{ 'Sign out' | t }}</button>
         </section>
 
         <section class="card pad col">
-          <h3>Change password</h3>
-          <div class="field"><label>Current password</label><input class="input" type="password" [(ngModel)]="oldPw" autocomplete="current-password"></div>
-          <div class="field"><label>New password</label><input class="input" type="password" [(ngModel)]="newPw" autocomplete="new-password"><span class="hint">8+ characters with upper &amp; lower case, a number and a symbol.</span></div>
-          <div class="field"><label>Confirm new password</label><input class="input" type="password" [(ngModel)]="newPw2" autocomplete="new-password"></div>
+          <h3>{{ 'Change password' | t }}</h3>
+          <div class="field"><label>{{ 'Current password' | t }}</label><input class="input" type="password" [(ngModel)]="oldPw" autocomplete="current-password"></div>
+          <div class="field"><label>{{ 'New password' | t }}</label><input class="input" type="password" [(ngModel)]="newPw" autocomplete="new-password"><span class="hint">{{ '8+ characters with upper & lower case, a number and a symbol.' | t }}</span></div>
+          <div class="field"><label>{{ 'Confirm new password' | t }}</label><input class="input" type="password" [(ngModel)]="newPw2" autocomplete="new-password"></div>
           @if (pwErr()) { <p class="error-text">{{ pwErr() }}</p> }
-          <button class="btn primary" (click)="changePw()" [disabled]="pwBusy()"><ui-icon name="key" [size]="16" />Update password</button>
+          <button class="btn primary" (click)="changePw()" [disabled]="pwBusy()"><ui-icon name="key" [size]="16" />{{ 'Update password' | t }}</button>
         </section>
 
         <section class="card pad col">
-          <h3>Appearance</h3>
+          <h3>{{ 'Appearance' | t }}</h3>
           <div class="themes">
-            <button [class.on]="theme.theme() === 'dark'" (click)="theme.set('dark')"><span class="sw dark"></span><ui-icon name="moon" [size]="16" />Dark</button>
-            <button [class.on]="theme.theme() === 'light'" (click)="theme.set('light')"><span class="sw light"></span><ui-icon name="sun" [size]="16" />Light</button>
+            <button [class.on]="theme.theme() === 'dark'" (click)="theme.set('dark')"><span class="sw dark"></span><ui-icon name="moon" [size]="16" />{{ 'Dark' | t }}</button>
+            <button [class.on]="theme.theme() === 'light'" (click)="theme.set('light')"><span class="sw light"></span><ui-icon name="sun" [size]="16" />{{ 'Light' | t }}</button>
           </div>
+          <h3 style="margin-top:6px">{{ 'Language' | t }}</h3>
+          <div><ui-lang-toggle /></div>
         </section>
 
         <section class="card pad col">
-          <h3>Connection</h3>
-          <div class="kv"><span>Identity API</span><code>{{ conn.url }}</code></div>
-          <div class="row"><button class="btn" (click)="test()"><ui-icon name="activity" [size]="16" />Test connection</button>
+          <h3>{{ 'Connection' | t }}</h3>
+          <div class="kv"><span>{{ 'Identity API' | t }}</span><code>{{ conn.url }}</code></div>
+          <div class="row"><button class="btn" (click)="test()"><ui-icon name="activity" [size]="16" />{{ 'Test connection' | t }}</button>
             @if (state()) { <span class="hint" [style.color]="ok() ? 'var(--ok)' : '#ff6b75'">{{ state() }}</span> }</div>
         </section>
       </div>
@@ -76,16 +80,16 @@ export class SettingsComponent {
   expires() { const e = this.auth.session()?.expiresAt; return e ? new Date(e).toLocaleString() : '—'; }
 
   async test() {
-    this.state.set('Checking…');
-    try { await this.api.health(); this.ok.set(true); this.state.set('Connected.'); } catch { this.ok.set(false); this.state.set('Could not reach the API.'); }
+    this.state.set(tr('Checking…'));
+    try { await this.api.health(); this.ok.set(true); this.state.set(tr('Connected.')); } catch { this.ok.set(false); this.state.set(tr('Could not reach the API.')); }
   }
 
   async changePw() {
     this.pwErr.set('');
-    if (!this.oldPw || !this.newPw) return this.pwErr.set('Fill in both passwords.');
-    if (this.newPw !== this.newPw2) return this.pwErr.set('The new passwords do not match.');
+    if (!this.oldPw || !this.newPw) return this.pwErr.set(tr('Fill in both passwords.'));
+    if (this.newPw !== this.newPw2) return this.pwErr.set(tr('The new passwords do not match.'));
     this.pwBusy.set(true);
-    try { await this.api.changePassword(this.oldPw, this.newPw); this.toast.ok('Password updated'); this.oldPw = this.newPw = this.newPw2 = ''; }
+    try { await this.api.changePassword(this.oldPw, this.newPw); this.toast.ok(tr('Password updated')); this.oldPw = this.newPw = this.newPw2 = ''; }
     catch (e) { this.pwErr.set(errorMessage(e)); }
     finally { this.pwBusy.set(false); }
   }

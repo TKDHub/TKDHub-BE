@@ -31,7 +31,7 @@ public sealed class PostgresContainerFixture : IAsyncLifetime
     /// context would be — every non-IgnoreQueryFilters query on it goes through the real global
     /// tenant query filter defined in BaseDbContext, against the real Postgres schema from migrations.
     /// </summary>
-    public IdentityDbContext CreateContext(Guid tenantId)
+    public IdentityDbContext CreateContext(Guid tenantId, bool root = false)
     {
         var options = new DbContextOptionsBuilder<IdentityDbContext>()
             .UseNpgsql(_connectionString)
@@ -39,7 +39,7 @@ public sealed class PostgresContainerFixture : IAsyncLifetime
 
         return new IdentityDbContext(
             options,
-            new FakeTenantContext(tenantId),
+            new FakeTenantContext(tenantId, root),
             new FakeHttpContextAccessor());
     }
 }

@@ -57,9 +57,10 @@ namespace Identity.API.Controllers
             return NoContent();
         }
 
-        /// <summary>Returns all error logs (paginated). Requires user JWT.</summary>
+        /// <summary>Returns all error logs (paginated). Root only.</summary>
         [HttpPost("search")]
         [Authorize]
+        [RequireRoot]
         [ProducesResponseType(typeof(PagedResult<ErrorLog>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllErrors(
             [FromBody] PagedRequest request,
@@ -69,9 +70,10 @@ namespace Identity.API.Controllers
             return Ok(result);
         }
 
-        /// <summary>Returns all unresolved error logs. Requires user JWT.</summary>
+        /// <summary>Returns all unresolved error logs. Root only.</summary>
         [HttpGet("unresolved")]
         [Authorize]
+        [RequireRoot]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetUnresolvedErrors(CancellationToken cancellationToken)
         {
@@ -79,9 +81,10 @@ namespace Identity.API.Controllers
             return Ok(errors);
         }
 
-        /// <summary>Returns a single error log by ID. Requires user JWT.</summary>
+        /// <summary>Returns a single error log by ID. Root only.</summary>
         [HttpGet("{id:guid}")]
         [Authorize]
+        [RequireRoot]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetErrorById(Guid id, CancellationToken cancellationToken)
@@ -91,9 +94,10 @@ namespace Identity.API.Controllers
             return Ok(error);
         }
 
-        /// <summary>Marks an error log as resolved. Requires user JWT.</summary>
+        /// <summary>Marks an error log as resolved. Root only.</summary>
         [HttpPost("resolve")]
         [Authorize]
+        [RequireRoot]
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> ResolveError(

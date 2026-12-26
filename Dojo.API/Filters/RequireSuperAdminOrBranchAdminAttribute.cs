@@ -27,7 +27,8 @@ public sealed class RequireSuperAdminOrBranchAdminAttribute : Attribute, IAsyncA
         var roleClaims = user.FindAll(ClaimTypes.Role).Select(c => c.Value).ToHashSet();
 
         // ── SuperAdmin — allow unconditionally ────────────────────────────────
-        if (roleClaims.Contains(((short)UserRoleEnum.SuberAdmin).ToString()))
+        if (roleClaims.Contains(((short)UserRoleEnum.SuberAdmin).ToString())
+            || roleClaims.Contains(((short)UserRoleEnum.Root).ToString()))
         {
             await next();
             return;

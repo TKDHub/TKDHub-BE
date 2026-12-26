@@ -38,7 +38,15 @@ namespace Identity.Application.Commands.Users
             if (request.RequestedByUserId != request.UserId)
             {
                 var requestingUser = await _userRepository.GetByIdAsync(request.RequestedByUserId, cancellationToken);
-                var isAdmin = requestingUser?.UserRoles.Any(r => r.RoleId == UserRoleEnum.SuberAdmin) ?? false;
+                var requesterIsRoot = requestingUser?.UserRoles.Any(r => r.RoleId == UserRoleEnum.Root) ?? false;
+                var isAdmin = requesterIsRoot || (requestingUser?.UserRoles.Any(r => r.RoleId == UserRoleEnum.SuberAdmin) ?? false);
+
+                // Only Root may remove another Root.
+                if (user.UserRoles.Any(r => r.RoleId == UserRoleEnum.Root) && !requesterIsRoot)
+                {
+                    _logger.LogInformation("DeleteUser: rejected — only Root can delete a Root user");
+                    return Result.Failure<string>(UserErrors.Forbidden);
+                }
 
                 if (!isAdmin)
                 {

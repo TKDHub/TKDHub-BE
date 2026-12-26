@@ -7,6 +7,11 @@ export const authGuard: CanActivateFn = () => {
   return auth.isAuthenticated() && auth.isOwner() ? true : inject(Router).createUrlTree(['/login']);
 };
 
+export const rootGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isRoot() ? true : inject(Router).createUrlTree(['/dashboard']);
+};
+
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.isAuthenticated() ? inject(Router).createUrlTree(['/']) : true;

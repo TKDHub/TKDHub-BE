@@ -1,4 +1,4 @@
-export type RoleName = 'SuberAdmin' | 'Admin' | 'Coach' | 'Student';
+export type RoleName = 'Root' | 'SuberAdmin' | 'Admin' | 'Coach' | 'Student';
 
 export interface RoleInfo {
   id: number;
@@ -6,13 +6,15 @@ export interface RoleInfo {
   label: string;
   blurb: string;
   icon: string;
-  tone: 'brand' | 'info' | 'ok' | 'warn';
+  tone: 'gold' | 'brand' | 'info' | 'ok' | 'warn';
 }
 
 /** The four roles of the platform. `SuberAdmin` is the spelling the API uses for the owner. */
 export const ROLES: RoleInfo[] = [
+  { id: 5, name: 'Root', label: 'Root', icon: 'star', tone: 'gold',
+    blurb: 'Platform operator above every center: sees and manages all tenants, users, branches and error logs.' },
   { id: 1, name: 'SuberAdmin', label: 'Owner', icon: 'crown', tone: 'brand',
-    blurb: 'Full control of the center: every branch, billing settings, voids and the audit log.' },
+    blurb: 'Full control of their own center: every branch, users, billing settings, voids and the audit log.' },
   { id: 2, name: 'Admin', label: 'Manager', icon: 'shield', tone: 'info',
     blurb: 'Runs day-to-day work for the branches they belong to: students, classes, checkout and payments.' },
   { id: 3, name: 'Coach', label: 'Coach', icon: 'award', tone: 'ok',

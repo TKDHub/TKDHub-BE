@@ -1,10 +1,11 @@
+import { TranslatePipe } from '../core/i18n';
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, inject } from '@angular/core';
 import { IconComponent } from './icon';
 
 /** The branded, animated left half of the sign-in and sign-up screens. */
 @Component({
   selector: 'app-auth-hero',
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="hero" #hero>
@@ -25,15 +26,15 @@ import { IconComponent } from './icon';
 
       <div class="copy">
         <h1>
-          <span class="ln" style="--d:.15s">Every belt,</span>
-          <span class="ln" style="--d:.3s">every branch,</span>
-          <span class="ln" style="--d:.45s"><em>one place.</em></span>
+          <span class="ln" style="--d:.15s">{{ 'Every belt,' | t }}</span>
+          <span class="ln" style="--d:.3s">{{ 'every branch,' | t }}</span>
+          <span class="ln" style="--d:.45s"><em>{{ 'one place.' | t }}</em></span>
         </h1>
-        <p class="fade" style="--d:.7s">Manage who can do what across your dojos — users, roles, branches and access, all from a single console.</p>
+        <p class="fade" style="--d:.7s">{{ 'Manage who can do what across your dojos — users, roles, branches and access, all from a single console.' | t }}</p>
         <ul>
-          <li class="slide" style="--d:.9s"><ui-icon name="shield-check" [size]="16" />Role-based access for owners, managers, coaches and students</li>
-          <li class="slide" style="--d:1.05s"><ui-icon name="branch" [size]="16" />Assign people to the branches they run</li>
-          <li class="slide" style="--d:1.2s"><ui-icon name="activity" [size]="16" />Watch platform errors as they happen</li>
+          <li class="slide" style="--d:.9s"><ui-icon name="shield-check" [size]="16" />{{ 'Role-based access for owners, managers, coaches and students' | t }}</li>
+          <li class="slide" style="--d:1.05s"><ui-icon name="branch" [size]="16" />{{ 'Assign people to the branches they run' | t }}</li>
+          <li class="slide" style="--d:1.2s"><ui-icon name="activity" [size]="16" />{{ 'Watch platform errors as they happen' | t }}</li>
         </ul>
       </div>
     </section>`,
@@ -79,7 +80,7 @@ import { IconComponent } from './icon';
     @keyframes ember { 0% { transform: translate3d(0, 0, 0) scale(.5); opacity: 0; } 12% { opacity: .9; } 100% { transform: translate3d(var(--dx), -105vh, 0) scale(1.2); opacity: 0; } }
     @keyframes logo-in { from { opacity: 0; transform: scale(.82) rotate(-8deg); filter: blur(12px) drop-shadow(0 30px 50px rgba(192,52,63,.5)); } to { opacity: 1; transform: none; } }
     @keyframes line-in { from { opacity: 0; transform: translateY(70%) skewY(4deg); } to { opacity: 1; transform: none; } }
-    @keyframes slide-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+    @keyframes slide-in { from { opacity: 0; transform: translateX(calc(-24px * var(--dx))); } to { opacity: 1; transform: none; } }
     @keyframes sheen { to { background-position: -250% 0; } }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (max-width: 900px) { .hero { display: none; } }

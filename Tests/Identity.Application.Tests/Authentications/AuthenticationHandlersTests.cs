@@ -154,9 +154,56 @@ public class RegisterCommandHandlerTests
     private readonly IBranchRepository _branches = Substitute.For<IBranchRepository>();
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
+    private readonly IUserContext _userContext = Substitute.For<IUserContext>();
 
     private RegisterCommandHandler CreateSut() =>
-        new(_users, _tenants, _branches, _hasher, _uow, NullLogger<RegisterCommandHandler>.Instance);
+        new(_users, _tenants, _branches, _hasher, _uow, _userContext, NullLogger<RegisterCommandHandler>.Instance);
+
+    [Fact]
+    public async Task Handle_WhenCallerIsNotRoot_CannotCreateARootUser()
+    {
+        _userContext.IsRoot.Returns(false);
+
+        var result = await CreateSut().Handle(
+            new RegisterCommand(Model() with { Roles = new List<UserRoleEnum> { UserRoleEnum.Root } }), default);
+
+        Assert.Equal(UserErrors.Forbidden, result.Error);
+        _users.DidNotReceive().Add(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenOwnerRegistersIntoAnotherTenant_ReturnsForbidden()
+    {
+        _userContext.IsRoot.Returns(false);
+        _userContext.CallerTenantId.Returns(Guid.NewGuid());
+
+        var result = await CreateSut().Handle(new RegisterCommand(Model()), default);
+
+        Assert.Equal(UserErrors.Forbidden, result.Error);
+        _users.DidNotReceive().Add(Arg.Any<User>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenOwnerRegistersIntoOwnTenant_IsNotBlockedByTenantCheck()
+    {
+        var own = Guid.NewGuid();
+        _userContext.CallerTenantId.Returns(own);
+
+        var result = await CreateSut().Handle(new RegisterCommand(Model(own)), default);
+
+        Assert.NotEqual(UserErrors.Forbidden, result.Error);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsRoot_RootRoleIsNotBlocked()
+    {
+        _userContext.IsRoot.Returns(true);
+        // the tenant is unknown, so we stop at TenantErrors.NotFound — i.e. we got past the Root check
+        var result = await CreateSut().Handle(
+            new RegisterCommand(Model() with { Roles = new List<UserRoleEnum> { UserRoleEnum.Root } }), default);
+
+        Assert.NotEqual(UserErrors.Forbidden, result.Error);
+    }
 
     private static RegisterUserModel Model(Guid? tenantId = null) => new()
     {

@@ -11,7 +11,11 @@ namespace Identity.Infrastructure.Persistence
     {
         public IdentityDbContext(DbContextOptions<IdentityDbContext> options, ITenantContext tenantContext, IHttpContextAccessor httpContextAccessor) : base(options, tenantContext, httpContextAccessor)
         {
+            CallerIsRoot = tenantContext.IsRoot;
         }
+
+        /// <summary>Root accounts are invisible to everyone except Root.</summary>
+        public bool CallerIsRoot { get; }
 
         public DbSet<Tenant> Tenants { get; set; }
         public DbSet<User> Users { get; set; }

@@ -1,7 +1,11 @@
 # TKDHub Identity Admin
 
 Angular 20 console for the Identity service: users, roles, branch access, organization details and error logs.
-Only a center **owner** (role `SuberAdmin`) can sign in.
+Only a center **owner** (role `SuberAdmin`) or the platform **Root** (role `Root`, id 5) can sign in.
+
+- **Root** sits above every owner: sees and manages all tenants, users and branches, creates new centers (tenant + owner + first branch) and users in any center, and is the only role that can read error logs or grant Root.
+- **Owner** sees and manages everything in their own center only; there is no public sign-up.
+- Root is seeded from config at Identity startup: set `RootUser__Username`, `RootUser__Email` and `RootUser__Password` (created once, in a "Platform" tenant).
 
 ## Run locally
 
@@ -14,7 +18,7 @@ npm start            # http://localhost:4200
 Start the Identity API on `http://localhost:5106` (its `AllowedOrigins` already includes `http://localhost:4200`).
 The panel talks to `http://localhost:5106` locally and to `identity.<domain>` when served from `admin.<domain>`.
 
-New centers sign up at `/signup`: it creates the tenant, the owner account and (optionally) a first branch, then signs in.
+New centers are created by Root from the **Tenants** page (**New center**): it creates the tenant, the owner account and (optionally) a first branch.
 
 ### REST key
 The Identity API's `X-Rest-Key` is built into the bundle from `src/environments/environment.ts` (the local dev key).

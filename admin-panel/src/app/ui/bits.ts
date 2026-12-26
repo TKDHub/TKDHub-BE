@@ -1,3 +1,4 @@
+import { TranslatePipe } from '../core/i18n';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ROLES, roleByName } from '../core/models';
 import { hueOf, initials } from '../core/util';
@@ -23,9 +24,9 @@ export class AvatarComponent {
 
 @Component({
   selector: 'ui-role-chip',
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@if (info(); as r) { <span class="chip" [class]="r.tone"><ui-icon [name]="r.icon" [size]="12" [stroke]="2.4" />{{ r.label }}</span> }
+  template: `@if (info(); as r) { <span class="chip" [class]="r.tone"><ui-icon [name]="r.icon" [size]="12" [stroke]="2.4" />{{ r.label | t }}</span> }
     @else { <span class="chip">{{ role() }}</span> }`,
 })
 export class RoleChipComponent {
@@ -51,15 +52,15 @@ export class EmptyComponent {
 
 @Component({
   selector: 'ui-pager',
-  imports: [IconComponent],
+  imports: [IconComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="row pg">
-      <span class="muted">{{ from() }}–{{ to() }} of {{ total() }}</span>
+      <span class="muted">{{ '{from}–{to} of {total}' | t:{ from: from(), to: to(), total: total() } }}</span>
       <span class="grow"></span>
-      <button class="btn sm icon" [disabled]="page() <= 1" (click)="go.emit(page() - 1)" aria-label="Previous"><ui-icon name="chevron-left" [size]="16" /></button>
+      <button class="btn sm icon" [disabled]="page() <= 1" (click)="go.emit(page() - 1)" [attr.aria-label]="'Previous' | t"><ui-icon name="chevron-left" [size]="16" /></button>
       <span class="num">{{ page() }} / {{ pages() }}</span>
-      <button class="btn sm icon" [disabled]="page() >= pages()" (click)="go.emit(page() + 1)" aria-label="Next"><ui-icon name="chevron-right" [size]="16" /></button>
+      <button class="btn sm icon" [disabled]="page() >= pages()" (click)="go.emit(page() + 1)" [attr.aria-label]="'Next' | t"><ui-icon name="chevron-right" [size]="16" /></button>
     </div>`,
   styles: [`.pg { padding: 14px 18px; border-top: 1px solid var(--border); } .num { font-weight: 600; font-size: 12.5px; min-width: 52px; text-align: center; }`],
 })

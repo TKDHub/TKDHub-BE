@@ -1,3 +1,4 @@
+using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence.Repositories;
 using Identity.Infrastructure.Tests.Fixtures;
 using Identity.Infrastructure.Tests.TestData;
@@ -135,6 +136,58 @@ public class UserRepositoryTests(PostgresContainerFixture fixture)
 
         Assert.Single(coaches);
         Assert.Equal(coach.Id, coaches[0].Id);
+    }
+
+    [Fact]
+    public async Task RootCaller_SeesUsersOfEveryTenant_WhileAnOwnerStaysInTheirOwn()
+    {
+        var tenantA = Guid.NewGuid();
+        var tenantB = Guid.NewGuid();
+        var a = EntityFactory.NewUser(tenantA, username: "root-view-a");
+        var b = EntityFactory.NewUser(tenantB, username: "root-view-b");
+
+        await using (var seedA = fixture.CreateContext(tenantA)) { seedA.Users.Add(a); await seedA.SaveChangesAsync(); }
+        await using (var seedB = fixture.CreateContext(tenantB)) { seedB.Users.Add(b); await seedB.SaveChangesAsync(); }
+
+        await using var owner = fixture.CreateContext(tenantA);
+        Assert.Equal(new[] { "root-view-a" }, owner.Users.Where(u => u.Username.StartsWith("root-view-")).Select(u => u.Username).ToArray());
+
+        await using var root = fixture.CreateContext(tenantA, root: true);
+        Assert.Equal(new[] { "root-view-a", "root-view-b" }, root.Users.Where(u => u.Username.StartsWith("root-view-")).Select(u => u.Username).OrderBy(x => x).ToArray());
+    }
+
+    [Fact]
+    public async Task RootAccounts_AreHiddenFromOwnersOfTheSameTenant_ButVisibleToRoot()
+    {
+        var tenant = Guid.NewGuid();
+        var rootUser = EntityFactory.NewUser(tenant, username: "hidden-root");
+        rootUser.UserRoles.Add(new UserRole { UserId = rootUser.Id, RoleId = UserRoleEnum.Root });
+        await using (var seed = fixture.CreateContext(tenant)) { seed.Users.Add(rootUser); await seed.SaveChangesAsync(); }
+
+        await using var ownerCtx = fixture.CreateContext(tenant);
+        var ownerView = await new UserRepository(ownerCtx).GetPagedAsync(new Shared.Domain.Pagination.PagedRequest { PageSize = 100 });
+        Assert.DoesNotContain(ownerView.Items, u => u.Username == "hidden-root");
+
+        await using var rootCtx = fixture.CreateContext(Guid.NewGuid(), root: true);
+        var rootView = await new UserRepository(rootCtx).GetPagedAsync(new Shared.Domain.Pagination.PagedRequest { PageSize = 100 });
+        Assert.Contains(rootView.Items, u => u.Username == "hidden-root");
+    }
+
+    [Fact]
+    public async Task RootCaller_CreatesRowsForTheTenantTheRowNames_NotItsOwn()
+    {
+        var rootTenant = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var created = EntityFactory.NewUser(target, username: "created-by-root");
+
+        await using (var root = fixture.CreateContext(rootTenant, root: true))
+        {
+            root.Users.Add(created);
+            await root.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(target);
+        Assert.NotNull(await read.Users.FirstOrDefaultAsync(u => u.Username == "created-by-root"));
     }
 
     [Fact]

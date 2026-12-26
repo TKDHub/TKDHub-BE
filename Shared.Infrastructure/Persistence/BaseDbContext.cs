@@ -55,7 +55,7 @@ public abstract class BaseDbContext : DbContext
 
     private void SetTenantQuery<T>(ModelBuilder modelBuilder) where T : class, IHasTenant
     {
-        modelBuilder.Entity<T>().HasQueryFilter(e => e.TenantId == _tenantContext.TenantId);
+        modelBuilder.Entity<T>().HasQueryFilter(e => _tenantContext.SeesAllTenants || e.TenantId == _tenantContext.TenantId);
     }
 
     // Combined tenant + branch filter
@@ -68,7 +68,7 @@ public abstract class BaseDbContext : DbContext
         where T : class, IHasTenant, IHasBranch
     {
         modelBuilder.Entity<T>().HasQueryFilter(e =>
-            e.TenantId == _tenantContext.TenantId &&
+            (_tenantContext.SeesAllTenants || e.TenantId == _tenantContext.TenantId) &&
             (_branchContext == null || _branchContext.BranchId == Guid.Empty || e.BranchId == _branchContext.BranchId));
     }
 
@@ -85,7 +85,9 @@ public abstract class BaseDbContext : DbContext
             {
                 // Only entities that actually belong to a tenant get TenantId stamped —
                 // Tenant itself is IAuditable but not IHasTenant, so it's skipped here.
-                if (entity is IHasTenant tenantEntity && _tenantContext.IsMultiTenant)
+                // A Root caller with no acting tenant creates rows for the tenant the row already names.
+                if (entity is IHasTenant tenantEntity && _tenantContext.IsMultiTenant
+                    && !(_tenantContext.SeesAllTenants && tenantEntity.TenantId != Guid.Empty))
                     tenantEntity.TenantId = _tenantContext.TenantId;
 
                 // Auto-set BranchId only when not already provided

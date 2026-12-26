@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiService } from './api.service';
-import { Branch, ErrorLog, UserProfile } from './models';
+import { Branch, ErrorLog, Tenant, UserProfile } from './models';
 
 /** Shared, lazily-loaded lists so the pages feel instant and agree with each other. */
 @Injectable({ providedIn: 'root' })
@@ -10,6 +10,8 @@ export class StoreService {
   readonly users = signal<UserProfile[]>([]);
   readonly branches = signal<Branch[]>([]);
   readonly errorsOpen = signal<ErrorLog[]>([]);
+  readonly tenants = signal<Tenant[]>([]);
+  readonly loadedTenants = signal(false);
   readonly usersTotal = signal(0);
   readonly loadingUsers = signal(false);
   readonly loadingBranches = signal(false);
@@ -18,7 +20,7 @@ export class StoreService {
 
   readonly activeUsers = computed(() => this.users().filter(u => u.status === 1));
   readonly byRole = computed(() => {
-    const out: Record<string, UserProfile[]> = { SuberAdmin: [], Admin: [], Coach: [], Student: [] };
+    const out: Record<string, UserProfile[]> = { Root: [], SuberAdmin: [], Admin: [], Coach: [], Student: [] };
     for (const u of this.users()) for (const r of u.roles) (out[r] ??= []).push(u);
     return out;
   });
@@ -57,6 +59,16 @@ export class StoreService {
       this.loadedBranches.set(true);
     } finally { this.loadingBranches.set(false); }
   }
+
+  /** Every center (Root) — or just your own. */
+  async loadTenants(force = false): Promise<void> {
+    if (this.loadedTenants() && !force) return;
+    const r = await this.api.searchTenants({ page: 1, pageSize: 100, sortBy: 'Name' });
+    this.tenants.set(r.items);
+    this.loadedTenants.set(true);
+  }
+
+  tenantName(id: string): string { return this.tenants().find(t => t.id === id)?.name ?? '—'; }
 
   patchUser(u: UserProfile): void { this.users.update(list => list.map(x => (x.id === u.id ? u : x))); }
   removeUser(id: string): void { this.users.update(list => list.filter(x => x.id !== id)); this.usersTotal.update(n => Math.max(0, n - 1)); }

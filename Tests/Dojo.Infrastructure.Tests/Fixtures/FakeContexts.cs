@@ -8,6 +8,8 @@ internal sealed class FakeTenantContext(Guid tenantId) : ITenantContext
     public Guid TenantId { get; } = tenantId;
     public string TenantName { get; } = "Test Tenant";
     public bool IsMultiTenant { get; } = true;
+    public bool IsRoot { get; } = false;
+    public bool SeesAllTenants { get; } = false;
 }
 
 internal sealed class FakeBranchContext(Guid branchId) : IBranchContext

@@ -1,3 +1,4 @@
+import { TranslatePipe, tr } from '../core/i18n';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
@@ -10,51 +11,51 @@ import { DrawerComponent } from '../ui/overlays';
 
 @Component({
   selector: 'app-logs',
-  imports: [FormsModule, IconComponent, EmptyComponent, PagerComponent, DrawerComponent],
+  imports: [FormsModule, IconComponent, EmptyComponent, PagerComponent, DrawerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
-      <div class="page-head"><div><h1>Error logs</h1><p>Unhandled errors reported by the Identity and Dojo services. Mark them resolved once they're dealt with.</p></div>
-        <button class="btn" (click)="load()"><ui-icon name="refresh" [size]="16" />Refresh</button></div>
+      <div class="page-head"><div><h1>{{ 'Error logs' | t }}</h1><p>{{ 'Unhandled errors reported by the Identity and Dojo services. Mark them resolved once they\\'re dealt with.' | t }}</p></div>
+        <button class="btn" (click)="load()"><ui-icon name="refresh" [size]="16" />{{ 'Refresh' | t }}</button></div>
       <div class="card">
         <div class="toolbar">
-          <div class="seg"><button [class.on]="mode() === 'open'" (click)="setMode('open')">Open</button><button [class.on]="mode() === 'all'" (click)="setMode('all')">All</button></div>
-          <span class="muted">{{ total() }} {{ total() === 1 ? 'entry' : 'entries' }}</span>
+          <div class="seg"><button [class.on]="mode() === 'open'" (click)="setMode('open')">{{ 'Open' | t }}</button><button [class.on]="mode() === 'all'" (click)="setMode('all')">{{ 'All' | t }}</button></div>
+          <span class="muted">{{ (total() === 1 ? '{n} entry' : '{n} entries') | t:{ n: total() } }}</span>
         </div>
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>When</th><th>Severity</th><th>Error</th><th>Request</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>{{ 'When' | t }}</th><th>{{ 'Severity' | t }}</th><th>{{ 'Error' | t }}</th><th>{{ 'Request' | t }}</th><th>{{ 'Status' | t }}</th><th></th></tr></thead>
           <tbody>
             @if (loading()) { @for (i of [1,2,3,4]; track i) { <tr><td colspan="6"><div class="skeleton" style="height:38px"></div></td></tr> } }
             @for (e of items(); track e.id) {
               <tr class="clickable" (click)="open.set(e); notes = ''">
                 <td class="muted nowrap">{{ ago(e.timestamp) }}</td>
-                <td><span class="chip" [class.warn]="sev(e) === 'warn'" [class.brand]="sev(e) === 'err'" [class.info]="sev(e) === 'info'">{{ e.severity || 'Error' }}</span></td>
+                <td><span class="chip" [class.warn]="sev(e) === 'warn'" [class.brand]="sev(e) === 'err'" [class.info]="sev(e) === 'info'">{{ (e.severity || 'Error') | t }}</span></td>
                 <td class="msg"><b class="truncate">{{ e.message }}</b><small class="muted mono truncate">{{ e.exceptionType }}</small></td>
                 <td class="mono muted nowrap">{{ e.requestMethod }} {{ e.requestPath }}</td>
-                <td>@if (e.isResolved) { <span class="chip ok"><ui-icon name="check" [size]="11" [stroke]="3" />Resolved</span> } @else { <span class="chip warn"><span class="dot"></span>Open</span> }</td>
+                <td>@if (e.isResolved) { <span class="chip ok"><ui-icon name="check" [size]="11" [stroke]="3" />{{ 'Resolved' | t }}</span> } @else { <span class="chip warn"><span class="dot"></span>{{ 'Open' | t }}</span> }</td>
                 <td class="right"><ui-icon name="chevron-right" [size]="16" /></td>
               </tr>
             }
           </tbody></table></div>
-        @if (!loading() && items().length === 0) { <ui-empty icon="shield-check" title="Nothing here" [text]="mode() === 'open' ? 'No open errors. The platform is quiet.' : 'No errors have been logged.'" /> }
+        @if (!loading() && items().length === 0) { <ui-empty icon="shield-check" [title]="'Nothing here' | t" [text]="mode() === 'open' ? ('No open errors. The platform is quiet.' | t) : ('No errors have been logged.' | t)" /> }
         @if (total() > size) { <ui-pager [page]="page()" [pageSize]="size" [total]="total()" (go)="goto($event)" /> }
       </div>
     </div>
 
     @if (open(); as e) {
-      <ui-drawer title="Error details" [subtitle]="e.timestamp.slice(0, 19).replace('T', ' ') + ' UTC'" width="640px" (closed)="open.set(null)">
+      <ui-drawer [title]="'Error details' | t" [subtitle]="e.timestamp.slice(0, 19).replace('T', ' ') + ' UTC'" width="640px" (closed)="open.set(null)">
         <div class="box"><b>{{ e.message }}</b></div>
         <div class="kv">
-          <span>Type</span><code>{{ e.exceptionType || '—' }}</code>
-          <span>Request</span><code>{{ e.requestMethod }} {{ e.requestPath }}</code>
-          <span>HTTP status</span><code>{{ e.statusCode ?? '—' }}</code>
-          <span>Trace</span><code>{{ e.traceId || '—' }}</code>
+          <span>{{ 'Type' | t }}</span><code>{{ e.exceptionType || '—' }}</code>
+          <span>{{ 'Request' | t }}</span><code>{{ e.requestMethod }} {{ e.requestPath }}</code>
+          <span>{{ 'HTTP status' | t }}</span><code>{{ e.statusCode ?? '—' }}</code>
+          <span>{{ 'Trace' | t }}</span><code>{{ e.traceId || '—' }}</code>
         </div>
-        @if (e.stackTrace) { <div class="field"><label>Stack trace</label><pre>{{ e.stackTrace }}</pre></div> }
-        @if (e.isResolved) { <div class="box ok"><b>Resolved</b><p>{{ e.resolutionNotes || 'No notes.' }}</p></div> }
-        @else { <div class="field"><label>Resolution notes</label><textarea class="input" [(ngModel)]="notes" placeholder="What was the cause and fix?"></textarea></div> }
-        <div footer><button class="btn" (click)="open.set(null)">Close</button>
-          @if (!e.isResolved) { <button class="btn primary" (click)="resolve(e)" [disabled]="busy()"><ui-icon name="check" [size]="16" />Mark resolved</button> }</div>
+        @if (e.stackTrace) { <div class="field"><label>{{ 'Stack trace' | t }}</label><pre>{{ e.stackTrace }}</pre></div> }
+        @if (e.isResolved) { <div class="box ok"><b>{{ 'Resolved' | t }}</b><p>{{ e.resolutionNotes || 'No notes.' }}</p></div> }
+        @else { <div class="field"><label>{{ 'Resolution notes' | t }}</label><textarea class="input" [(ngModel)]="notes" [placeholder]="'What was the cause and fix?' | t"></textarea></div> }
+        <div footer><button class="btn" (click)="open.set(null)">{{ 'Close' | t }}</button>
+          @if (!e.isResolved) { <button class="btn primary" (click)="resolve(e)" [disabled]="busy()"><ui-icon name="check" [size]="16" />{{ 'Mark resolved' | t }}</button> }</div>
       </ui-drawer>
     }`,
   styles: [`
@@ -94,15 +95,15 @@ export class LogsComponent {
       const r = await this.api.searchErrorLogs({ page: this.page(), pageSize: this.size, sortBy: 'Timestamp', sortDescending: true,
         filters: this.mode() === 'open' ? [{ column: 'IsResolved', operator: 1, value: 'false' }] : [] });
       this.items.set(r.items); this.total.set(r.totalCount);
-    } catch (e) { this.toast.error('Could not load logs', errorMessage(e)); }
+    } catch (e) { this.toast.error(tr('Could not load logs'), errorMessage(e)); }
     finally { this.loading.set(false); }
   }
 
   async resolve(e: ErrorLog) {
     this.busy.set(true);
     try { await this.api.resolveErrorLog(e.id, this.notes.trim() || 'Resolved from the admin panel');
-      this.toast.ok('Marked as resolved'); this.open.set(null); await this.load(); }
-    catch (x) { this.toast.error('Could not resolve', errorMessage(x)); }
+      this.toast.ok(tr('Marked as resolved')); this.open.set(null); await this.load(); }
+    catch (x) { this.toast.error(tr('Could not resolve'), errorMessage(x)); }
     finally { this.busy.set(false); }
   }
 }

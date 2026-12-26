@@ -18,7 +18,8 @@ export const identityInterceptor: HttpInterceptorFn = (req, next) => {
     },
   });
 
-  const isAuthCall = req.url.includes('/api/Authentication/');
+  // Register carries the token too, so Root can create Root users; only login / refresh go without it.
+  const isAuthCall = /\/api\/Authentication\/(login|refresh-token)/.test(req.url);
   return next(withAuth(isAuthCall ? undefined : auth.session()?.accessToken)).pipe(
     catchError((err: HttpErrorResponse) => {
       if (err.status !== 401 || isAuthCall || !auth.session()) return throwError(() => err);

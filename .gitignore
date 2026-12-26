@@ -364,3 +364,6 @@ FodyWeavers.xsddojo-app-spec.yaml
 
 # Deploy secrets (real values live only in the server's .env, never in git)
 .env
+
+# Local-only document with deployed secrets — never commit
+DEPLOYED-SETTINGS.md

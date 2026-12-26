@@ -6,6 +6,7 @@ using Identity.Domain.Entities;
 using Identity.Domain.Repositories;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Shared.Application.Contracts;
 using Shared.Domain.Enums;
 using Shared.Domain.Pagination;
 using Shared.Domain.Repositories;
@@ -102,7 +103,66 @@ public class UpdateAccountCommandHandlerTests
 
     private readonly IBranchRepository _branches = Substitute.For<IBranchRepository>();
 
-    private UpdateAccountCommandHandler CreateSut() => new(_users, _branches, _uow, _log);
+    private readonly IUserContext _userContext = Substitute.For<IUserContext>();
+
+    private UpdateAccountCommandHandler CreateSut() => new(_users, _branches, _uow, _userContext, _log);
+
+    [Fact]
+    public async Task Handle_WhenCallerIsNotRoot_CannotGrantTheRootRole()
+    {
+        var id = Guid.NewGuid();
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(UserTestData.Make(id, roles: UserRoleEnum.SuberAdmin));
+        _userContext.IsRoot.Returns(false);
+
+        var result = await CreateSut().Handle(
+            new UpdateAccountCommand(id, new UpdateAccountModel { Roles = new List<UserRoleEnum> { UserRoleEnum.Root } }), default);
+
+        Assert.Equal(UserErrors.Forbidden, result.Error);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsNotRoot_CannotEditAnExistingRootUser()
+    {
+        var id = Guid.NewGuid();
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(UserTestData.Make(id, roles: UserRoleEnum.Root));
+        _userContext.IsRoot.Returns(false);
+
+        var result = await CreateSut().Handle(
+            new UpdateAccountCommand(id, new UpdateAccountModel { Active = false }), default);
+
+        Assert.Equal(UserErrors.Forbidden, result.Error);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsRoot_CanGrantTheRootRole()
+    {
+        var id = Guid.NewGuid();
+        var user = UserTestData.Make(id, roles: UserRoleEnum.SuberAdmin);
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+        _userContext.IsRoot.Returns(true);
+
+        var result = await CreateSut().Handle(
+            new UpdateAccountCommand(id, new UpdateAccountModel { Roles = new List<UserRoleEnum> { UserRoleEnum.Root } }), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(UserRoleEnum.Root, user.UserRoles.Single().RoleId);
+    }
+
+    [Fact]
+    public async Task Handle_WhenBranchBelongsToAnotherTenantThanTheUser_ItIsIgnored()
+    {
+        var id = Guid.NewGuid(); var branchId = Guid.NewGuid();
+        var user = UserTestData.Make(id, roles: UserRoleEnum.Admin);
+        user.TenantId = Guid.NewGuid();
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+        var other = BranchOf(branchId); other.TenantId = Guid.NewGuid();
+        _branches.GetByIdAsync(branchId, Arg.Any<CancellationToken>()).Returns(other);
+
+        await CreateSut().Handle(new UpdateAccountCommand(id, new UpdateAccountModel { BranchIds = new List<Guid> { branchId } }), default);
+
+        Assert.Empty(user.Branches);
+    }
 
     [Fact]
     public async Task Handle_WhenUserNotFound_ReturnsUserNotFound()

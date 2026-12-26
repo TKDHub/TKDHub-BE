@@ -5,6 +5,7 @@ using Identity.Domain.Constants;
 using Identity.Domain.Entities;
 using Identity.Domain.Repositories;
 using Microsoft.Extensions.Logging;
+using Shared.Application.Contracts;
 using Shared.Application.Messaging;
 using Shared.Domain.Enums;
 using Shared.Domain.Primitives;
@@ -18,17 +19,20 @@ namespace Identity.Application.Commands.Users
         private readonly IUserRepository _userRepository;
         private readonly IBranchRepository _branchRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IUserContext _userContext;
         private readonly ILogger<UpdateAccountCommandHandler> _logger;
 
         public UpdateAccountCommandHandler(
             IUserRepository userRepository,
             IBranchRepository branchRepository,
             IUnitOfWork unitOfWork,
+            IUserContext userContext,
             ILogger<UpdateAccountCommandHandler> logger)
         {
             _userRepository = userRepository;
             _branchRepository = branchRepository;
             _unitOfWork = unitOfWork;
+            _userContext = userContext;
             _logger = logger;
         }
 
@@ -41,6 +45,14 @@ namespace Identity.Application.Commands.Users
             {
                 _logger.LogInformation("UpdateAccount: user {UserId} not found", request.UserId);
                 return Result.Failure<UserProfileDto>(UserErrors.UserNotFound);
+            }
+
+            // The Root role is above tenant owners: only a Root may hand it out, take it away, or edit a Root account.
+            if (!_userContext.IsRoot
+                && (request.model.Roles.Contains(UserRoleEnum.Root) || user.UserRoles.Any(r => r.RoleId == UserRoleEnum.Root)))
+            {
+                _logger.LogInformation("UpdateAccount: rejected — only Root can manage the Root role");
+                return Result.Failure<UserProfileDto>(UserErrors.Forbidden);
             }
 
             if (!string.IsNullOrWhiteSpace(request.model.Email))
@@ -88,7 +100,7 @@ namespace Identity.Application.Commands.Users
                 {
                     // The tenant filter applies, so a branch of another tenant is simply not found and skipped.
                     var branch = await _branchRepository.GetByIdAsync(branchId, cancellationToken);
-                    if (branch is not null)
+                    if (branch is not null && branch.TenantId == user.TenantId)
                         user.Branches.Add(branch);
                 }
 
