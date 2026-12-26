@@ -11,13 +11,14 @@ import { errorMessage } from '../core/util';
 import { AvatarComponent, EmptyComponent } from '../ui/bits';
 import { IconComponent } from '../ui/icon';
 import { DrawerComponent } from '../ui/overlays';
+import { PhoneInputComponent } from '../ui/phone-input';
 import { SearchSelectComponent } from '../ui/search-select';
 
-const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enabled: true, addressCountry: '', addressState: '', addressCity: '', addressStreet: '', timeZone: 'UTC', currency: 'USD' });
+const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enabled: true, addressCountry: '', addressState: '', addressCity: '', addressStreet: '', currency: 'USD' });
 
 @Component({
   selector: 'app-branches',
-  imports: [FormsModule, IconComponent, AvatarComponent, EmptyComponent, DrawerComponent, SearchSelectComponent, TranslatePipe],
+  imports: [FormsModule, IconComponent, AvatarComponent, EmptyComponent, DrawerComponent, SearchSelectComponent, PhoneInputComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -41,7 +42,7 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
             <div class="meta">
               <span><ui-icon name="mail" [size]="14" />{{ b.email }}</span>
               @if (b.phoneNumber) { <span><ui-icon name="phone" [size]="14" />{{ b.phoneNumber }}</span> }
-              <span><ui-icon name="clock" [size]="14" />{{ b.timeZone || 'UTC' }} · {{ b.currency || '—' }}</span>
+              <span><ui-icon name="clock" [size]="14" />{{ b.currency || '—' }}</span>
             </div>
             <footer>
               <div class="faces">
@@ -66,7 +67,7 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
         <div class="field"><label>{{ 'Branch name' | t }}</label><input class="input" [(ngModel)]="f.name" placeholder="Downtown dojo"></div>
         <div class="grid-2">
           <div class="field"><label>{{ 'Email' | t }}</label><input class="input" type="email" [(ngModel)]="f.email" placeholder="downtown@dojo.com"></div>
-          <div class="field"><label>{{ 'Phone' | t }}</label><input class="input" [(ngModel)]="f.phoneNumber" placeholder="+1 555 0100"></div>
+          <div class="field"><label>{{ 'Phone' | t }}</label><ui-phone-input [value]="f.phoneNumber ?? ''" (valueChange)="f.phoneNumber = $event" /></div>
         </div>
         <div class="field"><label>{{ 'Street' | t }}</label><input class="input" [(ngModel)]="f.addressStreet" placeholder="12 Dragon Road"></div>
         <div class="grid-2">
@@ -75,7 +76,6 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
           <div class="field"><label>{{ 'Country' | t }}</label><input class="input" [(ngModel)]="f.addressCountry"></div>
           <div class="field"><label>{{ 'Currency' | t }}</label><input class="input" [(ngModel)]="f.currency" placeholder="USD" maxlength="3" style="text-transform:uppercase"></div>
         </div>
-        <div class="field"><label>{{ 'Time zone' | t }}</label><input class="input" [(ngModel)]="f.timeZone" placeholder="Asia/Amman" list="tz"><datalist id="tz">@for (z of zones; track z) { <option [value]="z"></option> }</datalist></div>
         <div class="row card pad" style="justify-content:space-between"><div><b>{{ 'Open for business' | t }}</b><p class="hint">{{ 'Disabled branches can\\'t be used for new activity.' | t }}</p></div>
           <button type="button" class="switch" [class.on]="f.enabled" (click)="f.enabled = !f.enabled" role="switch" [attr.aria-checked]="f.enabled"></button></div>
         @if (d.branch) { <button class="btn danger" (click)="remove(d.branch)"><ui-icon name="trash" [size]="16" />{{ 'Delete branch' | t }}</button> }
@@ -111,7 +111,6 @@ export class BranchesComponent {
   readonly busy = signal(false);
   readonly err = signal('');
   f: BranchInput = blank();
-  readonly zones = ['UTC', 'Asia/Amman', 'Asia/Dubai', 'Asia/Riyadh', 'Europe/London', 'Europe/Berlin', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Australia/Sydney'];
 
   readonly list = computed(() => {
     const q = this.q().trim().toLowerCase();
@@ -134,7 +133,8 @@ export class BranchesComponent {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.f.email.trim())) return this.err.set(tr('Enter a valid branch email.'));
     this.busy.set(true);
     const { tenantId: _t, ...rest } = this.f as BranchInput & { tenantId?: string };
-    const body: BranchInput = { ...rest, name: this.f.name.trim(), email: this.f.email.trim(), currency: (this.f.currency ?? '').toUpperCase() };
+    const { timeZone: _tz, ...clean } = rest as BranchInput;
+    const body: BranchInput = { ...clean, name: this.f.name.trim(), email: this.f.email.trim(), currency: (this.f.currency ?? '').toUpperCase() };
     try {
       const existing = this.drawer()?.branch;
       if (existing) await this.api.updateBranch(existing.id, body, existing.tenantId);
