@@ -16,15 +16,18 @@ namespace Identity.Application.Commands.Users
     internal sealed class UpdateAccountCommandHandler : ICommandHandler<UpdateAccountCommand, UserProfileDto>
     {
         private readonly IUserRepository _userRepository;
+        private readonly IBranchRepository _branchRepository;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<UpdateAccountCommandHandler> _logger;
 
         public UpdateAccountCommandHandler(
             IUserRepository userRepository,
+            IBranchRepository branchRepository,
             IUnitOfWork unitOfWork,
             ILogger<UpdateAccountCommandHandler> logger)
         {
             _userRepository = userRepository;
+            _branchRepository = branchRepository;
             _unitOfWork = unitOfWork;
             _logger = logger;
         }
@@ -72,6 +75,24 @@ namespace Identity.Application.Commands.Users
                 user.UserRoles.Clear();
                 foreach (var roleId in request.model.Roles)
                     user.UserRoles.Add(new UserRole { RoleId = roleId });
+            }
+
+            if (request.model.BranchIds is { } wanted)
+            {
+                var wantedIds = wanted.ToHashSet();
+
+                foreach (var branch in user.Branches.Where(b => !wantedIds.Contains(b.Id)).ToList())
+                    user.Branches.Remove(branch);
+
+                foreach (var branchId in wantedIds.Where(id => user.Branches.All(b => b.Id != id)))
+                {
+                    // The tenant filter applies, so a branch of another tenant is simply not found and skipped.
+                    var branch = await _branchRepository.GetByIdAsync(branchId, cancellationToken);
+                    if (branch is not null)
+                        user.Branches.Add(branch);
+                }
+
+                _logger.LogInformation("UpdateAccount: user {UserId} now has {Count} branch(es)", user.Id, user.Branches.Count);
             }
 
             user.ModifiedOn = DateTimeOffset.UtcNow;

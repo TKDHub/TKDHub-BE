@@ -149,4 +149,31 @@ public class UserRepositoryTests(PostgresContainerFixture fixture)
 
         await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
     }
+
+    [Fact]
+    public async Task GetPagedAsync_ListsActiveAndInactiveUsersWithTheirBranches_ButHidesDeleted()
+    {
+        var tenantId = Guid.NewGuid();
+        var branch = EntityFactory.NewBranch(tenantId, "Downtown");
+        var active = EntityFactory.NewUser(tenantId, username: "paged-active");
+        var inactive = EntityFactory.NewUser(tenantId, username: "paged-inactive");
+        var deleted = EntityFactory.NewUser(tenantId, username: "paged-deleted");
+        inactive.StatusId = (short)EntityStatusEnum.Inactive;
+        deleted.StatusId = (short)EntityStatusEnum.Deleted;
+        active.Branches.Add(branch);
+
+        await using (var seed = fixture.CreateContext(tenantId))
+        {
+            seed.Tenants.Add(EntityFactory.NewTenant(tenantId));
+            seed.Branches.Add(branch);
+            seed.Users.AddRange(active, inactive, deleted);
+            await seed.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(tenantId);
+        var page = await new UserRepository(read).GetPagedAsync(new Shared.Domain.Pagination.PagedRequest());
+
+        Assert.Equal(new[] { "paged-active", "paged-inactive" }, page.Items.Select(u => u.Username).OrderBy(x => x));
+        Assert.Equal("Downtown", Assert.Single(page.Items.Single(u => u.Username == "paged-active").Branches).Name);
+    }
 }

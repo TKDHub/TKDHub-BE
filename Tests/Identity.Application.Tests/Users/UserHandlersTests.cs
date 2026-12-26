@@ -100,7 +100,9 @@ public class UpdateAccountCommandHandlerTests
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
     private readonly NullLogger<UpdateAccountCommandHandler> _log = NullLogger<UpdateAccountCommandHandler>.Instance;
 
-    private UpdateAccountCommandHandler CreateSut() => new(_users, _uow, _log);
+    private readonly IBranchRepository _branches = Substitute.For<IBranchRepository>();
+
+    private UpdateAccountCommandHandler CreateSut() => new(_users, _branches, _uow, _log);
 
     [Fact]
     public async Task Handle_WhenUserNotFound_ReturnsUserNotFound()
@@ -149,6 +151,64 @@ public class UpdateAccountCommandHandlerTests
         Assert.Single(user.UserRoles);
         Assert.Equal(UserRoleEnum.Admin, user.UserRoles.First().RoleId);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+    private static Branch BranchOf(Guid id) => new() { Id = id, Name = "B" + id.ToString()[..4], Email = "b@acme.test", CreatedOn = DateTimeOffset.UtcNow, CreatedByEmail = "a@a.test", CreatedByName = "A" };
+
+    [Fact]
+    public async Task Handle_WhenBranchIdsGiven_ReplacesTheUsersBranches()
+    {
+        var id = Guid.NewGuid();
+        var keep = Guid.NewGuid(); var drop = Guid.NewGuid(); var add = Guid.NewGuid();
+        var user = UserTestData.Make(id, roles: UserRoleEnum.Admin);
+        user.Branches.Add(BranchOf(keep));
+        user.Branches.Add(BranchOf(drop));
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+        _branches.GetByIdAsync(add, Arg.Any<CancellationToken>()).Returns(BranchOf(add));
+
+        var result = await CreateSut().Handle(
+            new UpdateAccountCommand(id, new UpdateAccountModel { BranchIds = new List<Guid> { keep, add } }), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(new[] { keep, add }.OrderBy(x => x), user.Branches.Select(b => b.Id).OrderBy(x => x));
+    }
+
+    [Fact]
+    public async Task Handle_WhenBranchIdsEmpty_RemovesAllBranches()
+    {
+        var id = Guid.NewGuid();
+        var user = UserTestData.Make(id, roles: UserRoleEnum.Admin);
+        user.Branches.Add(BranchOf(Guid.NewGuid()));
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+
+        await CreateSut().Handle(new UpdateAccountCommand(id, new UpdateAccountModel { BranchIds = new List<Guid>() }), default);
+
+        Assert.Empty(user.Branches);
+    }
+
+    [Fact]
+    public async Task Handle_WhenBranchIdsOmitted_LeavesBranchesAlone()
+    {
+        var id = Guid.NewGuid();
+        var user = UserTestData.Make(id, roles: UserRoleEnum.Admin);
+        user.Branches.Add(BranchOf(Guid.NewGuid()));
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+
+        await CreateSut().Handle(new UpdateAccountCommand(id, new UpdateAccountModel { PhoneNumber = "1" }), default);
+
+        Assert.Single(user.Branches);
+    }
+
+    [Fact]
+    public async Task Handle_WhenBranchBelongsToAnotherTenant_ItIsIgnored()
+    {
+        var id = Guid.NewGuid(); var foreign = Guid.NewGuid();
+        var user = UserTestData.Make(id, roles: UserRoleEnum.Admin);
+        _users.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(user);
+        _branches.GetByIdAsync(foreign, Arg.Any<CancellationToken>()).Returns((Branch?)null);
+
+        await CreateSut().Handle(new UpdateAccountCommand(id, new UpdateAccountModel { BranchIds = new List<Guid> { foreign } }), default);
+
+        Assert.Empty(user.Branches);
     }
 }
 

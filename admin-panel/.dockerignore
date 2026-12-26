@@ -1,0 +1,6 @@
+node_modules
+dist
+.angular
+.identity.log
+.identity.err
+.identity.pid

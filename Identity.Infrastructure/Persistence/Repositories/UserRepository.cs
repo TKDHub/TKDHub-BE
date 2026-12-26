@@ -75,7 +75,9 @@ internal sealed class UserRepository : IUserRepository
     {
         return await _dbContext.Users
             .Include(u => u.UserRoles)
-            .Where(u => u.StatusId == (short)EntityStatusEnum.Active)
+            .Include(u => u.Branches.Where(b => b.StatusId == (short)EntityStatusEnum.Active))
+            // Inactive accounts stay listed so an admin can find and reactivate them; only deleted ones are hidden.
+            .Where(u => u.StatusId != (short)EntityStatusEnum.Deleted)
             .ToPagedResultAsync(request, cancellationToken);
     }
 
