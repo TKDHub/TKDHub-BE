@@ -36,7 +36,7 @@ const CAPS: { group: string; items: Cap[] }[] = [
         <a class="btn primary" routerLink="/users"><ui-icon name="users" [size]="16" />Manage assignments</a>
       </div>
 
-      <div class="cards">
+      <div class="cards stagger">
         @for (r of roles; track r.id) {
           <article class="card role" [class]="r.tone">
             <header>

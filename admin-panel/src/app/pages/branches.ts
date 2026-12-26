@@ -26,7 +26,7 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
       <div class="input-wrap" style="max-width:360px;margin-bottom:18px"><span class="lead"><ui-icon name="search" [size]="17" /></span>
         <input class="input" placeholder="Search branches" [ngModel]="q()" (ngModelChange)="q.set($event)"></div>
 
-      <div class="grid">
+      <div class="grid stagger">
         @if (!store.loadedBranches()) { @for (i of [1,2,3]; track i) { <div class="skeleton" style="height:210px;border-radius:18px"></div> } }
         @for (b of list(); track b.id) {
           <article class="card br" (click)="edit(b)">

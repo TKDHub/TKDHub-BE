@@ -7,11 +7,12 @@ import { StoreService } from '../core/store.service';
 import { ErrorLog } from '../core/models';
 import { timeAgo } from '../core/util';
 import { AvatarComponent, RoleChipComponent } from '../ui/bits';
+import { CountComponent } from '../ui/count';
 import { IconComponent } from '../ui/icon';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, IconComponent, AvatarComponent, RoleChipComponent],
+  imports: [RouterLink, IconComponent, AvatarComponent, RoleChipComponent, CountComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -26,34 +27,34 @@ import { IconComponent } from '../ui/icon';
         </div>
       </div>
 
-      <div class="stats">
+      <div class="stats stagger">
         <a class="stat card" routerLink="/users">
           <span class="ico"><ui-icon name="users" /></span>
-          <span class="n">@if (!store.loadedUsers()) { <i class="skeleton"></i> } @else { {{ store.usersTotal() }} }</span>
+          <span class="n">@if (!store.loadedUsers()) { <i class="skeleton"></i> } @else { <ui-count [value]="store.usersTotal()" /> }</span>
           <span class="l">Total users</span>
           <span class="sub">{{ store.activeUsers().length }} active</span>
         </a>
         <a class="stat card" routerLink="/branches">
           <span class="ico"><ui-icon name="branch" /></span>
-          <span class="n">@if (!store.loadedBranches()) { <i class="skeleton"></i> } @else { {{ store.branches().length }} }</span>
+          <span class="n">@if (!store.loadedBranches()) { <i class="skeleton"></i> } @else { <ui-count [value]="store.branches().length" /> }</span>
           <span class="l">Branches</span>
           <span class="sub">{{ enabledBranches() }} enabled</span>
         </a>
         <a class="stat card" routerLink="/roles">
           <span class="ico"><ui-icon name="shield-check" /></span>
-          <span class="n">@if (!store.loadedUsers()) { <i class="skeleton"></i> } @else { {{ (store.byRole()['SuberAdmin'].length) + (store.byRole()['Admin'].length) }} }</span>
+          <span class="n">@if (!store.loadedUsers()) { <i class="skeleton"></i> } @else { <ui-count [value]="store.byRole()['SuberAdmin'].length + store.byRole()['Admin'].length" /> }</span>
           <span class="l">Admins</span>
           <span class="sub">{{ store.byRole()['SuberAdmin'].length }} owner · {{ store.byRole()['Admin'].length }} managers</span>
         </a>
         <a class="stat card" routerLink="/logs" [class.alert]="openErrors() > 0">
           <span class="ico"><ui-icon name="bug" /></span>
-          <span class="n">@if (errorsLoading()) { <i class="skeleton"></i> } @else { {{ openErrors() }} }</span>
+          <span class="n">@if (errorsLoading()) { <i class="skeleton"></i> } @else { <ui-count [value]="openErrors()" /> }</span>
           <span class="l">Open errors</span>
           <span class="sub">{{ openErrors() === 0 ? 'All clear' : 'Need a look' }}</span>
         </a>
       </div>
 
-      <div class="cols">
+      <div class="cols stagger">
         <section class="card">
           <header class="sh"><h3>Access by role</h3><a routerLink="/roles" class="link">Manage roles <ui-icon name="chevron-right" [size]="14" /></a></header>
           <div class="roles">

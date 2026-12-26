@@ -19,7 +19,7 @@ import { DrawerComponent } from '../ui/overlays';
       <div class="page-head"><div><h1>Organization</h1><p>Your organization on the Identity service, with its seats and contact details.</p></div>
         <button class="btn" (click)="load()"><ui-icon name="refresh" [size]="16" />Refresh</button></div>
 
-      <div class="grid">
+      <div class="grid stagger">
         @if (loading()) { <div class="skeleton" style="height:230px;border-radius:18px"></div> }
         @for (t of tenants(); track t.id) {
           <article class="card t" (click)="edit(t)">

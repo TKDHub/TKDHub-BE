@@ -16,7 +16,7 @@ import { AuthHeroComponent } from '../ui/auth-hero';
       <app-auth-hero />
       <section class="form-side">
         <button class="btn icon ghost tgl" (click)="theme.toggle()" aria-label="Toggle theme"><ui-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" /></button>
-        <form class="card pad box" (ngSubmit)="submit()" #f="ngForm">
+        <form class="card pad box stagger" (ngSubmit)="submit()" #f="ngForm">
           <img [src]="theme.theme() === 'dark' ? 'brand/logo-light.png' : 'brand/logo-dark.png'" alt="TKDHub" width="64" height="64" class="small-mark">
           <h2>Welcome back</h2>
           <p class="muted sub">Sign in with your owner account to open the console.</p>
@@ -35,7 +35,7 @@ import { AuthHeroComponent } from '../ui/auth-hero';
 
           @if (error()) { <div class="err"><ui-icon name="alert" [size]="16" />{{ error() }}</div> }
 
-          <button class="btn primary block lg" type="submit" [disabled]="busy() || !f.valid">
+          <button class="btn primary pulse block lg" type="submit" [disabled]="busy() || !f.valid">
             @if (busy()) { <span class="spinner"></span> Signing in… } @else { Sign in }
           </button>
 

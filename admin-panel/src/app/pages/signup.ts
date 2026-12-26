@@ -17,7 +17,7 @@ import { IconComponent } from '../ui/icon';
       <app-auth-hero />
       <section class="form-side">
         <button class="btn icon ghost tgl" (click)="theme.toggle()" aria-label="Toggle theme"><ui-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" /></button>
-        <form class="card pad box" (ngSubmit)="submit()">
+        <form class="card pad box stagger" (ngSubmit)="submit()">
           <img [src]="theme.theme() === 'dark' ? 'brand/logo-light.png' : 'brand/logo-dark.png'" alt="TKDHub" width="64" height="64" class="small-mark">
           <h2>Create your center</h2>
           <p class="muted sub">Set up your dojo and its owner account in one step.</p>
@@ -59,7 +59,7 @@ import { IconComponent } from '../ui/icon';
 
           @if (error()) { <div class="err"><ui-icon name="alert" [size]="16" />{{ error() }}</div> }
 
-          <button class="btn primary block lg" type="submit" [disabled]="busy()">
+          <button class="btn primary pulse block lg" type="submit" [disabled]="busy()">
             @if (busy()) { <span class="spinner"></span> Creating your center… } @else { Create center }
           </button>
           <p class="switch-line">Already have an account? <a routerLink="/login">Sign in</a></p>

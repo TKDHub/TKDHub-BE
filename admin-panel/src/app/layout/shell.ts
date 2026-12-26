@@ -51,13 +51,13 @@ import { IconComponent } from '../ui/icon';
     </div>`,
   styles: [`
     .shell { min-height: 100vh; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); position: relative; }
-    .shell::before { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    .shell::before { content: ''; animation: breathe 9s ease-in-out infinite; position: fixed; inset: 0; pointer-events: none; z-index: 0;
       background: radial-gradient(900px 500px at 85% -10%, rgba(192,52,63,.13), transparent 60%), radial-gradient(700px 500px at 0% 110%, rgba(192,52,63,.07), transparent 60%); }
     main { position: relative; z-index: 1; min-width: 0; }
     .side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 22px 16px 16px; z-index: 2;
       background: linear-gradient(180deg, var(--surface), var(--bg-2)); border-right: 1px solid var(--border); }
     .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 22px; }
-    .brand img { filter: drop-shadow(0 6px 14px var(--brand-glow)); }
+    .brand img { filter: drop-shadow(0 6px 14px var(--brand-glow)); transition: transform .6s var(--ease); } .brand:hover img { transform: rotate(360deg) scale(1.08); }
     .brand b { font-family: var(--font-display); font-size: 21px; letter-spacing: -.03em; display: block; line-height: 1.05; }
     .brand i { font-style: normal; color: var(--brand); }
     .brand small { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .18em; font-weight: 600; }
@@ -65,10 +65,14 @@ import { IconComponent } from '../ui/icon';
     .group { font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 700; padding: 18px 12px 8px; }
     nav a { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 12px; color: var(--text-2); font-weight: 550;
       position: relative; transition: background .2s, color .2s; }
+    nav a { animation: nav-in .5s var(--ease) both; } nav a:nth-of-type(1) { animation-delay: .05s; } nav a:nth-of-type(2) { animation-delay: .1s; } nav a:nth-of-type(3) { animation-delay: .15s; } nav a:nth-of-type(4) { animation-delay: .2s; } nav a:nth-of-type(5) { animation-delay: .25s; } nav a:nth-of-type(6) { animation-delay: .3s; } nav a:nth-of-type(7) { animation-delay: .35s; }
+    nav a ui-icon { transition: transform .25s var(--ease); } nav a:hover ui-icon { transform: translateX(3px) scale(1.12); }
     nav a:hover { background: var(--row-hover); color: var(--text); }
+    @keyframes nav-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
     nav a.on { color: var(--text); background: linear-gradient(90deg, rgba(192,52,63,.2), rgba(192,52,63,.04)); box-shadow: 0 0 0 1px rgba(192,52,63,.22) inset; }
-    nav a.on::before { content: ''; position: absolute; left: -16px; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--brand); box-shadow: 0 0 14px var(--brand-glow); }
+    nav a.on::before { animation: grow-y .45s var(--ease) both; transform-origin: center; content: ''; position: absolute; left: -16px; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--brand); box-shadow: 0 0 14px var(--brand-glow); }
     nav a.on ui-icon { color: var(--brand-400); }
+    @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
     .foot { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
     .theme { justify-content: flex-start; color: var(--text-2); }
     .me { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: var(--surface-2); }
