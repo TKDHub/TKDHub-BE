@@ -20,6 +20,12 @@ import { DrawerComponent } from '../ui/overlays';
       <div class="card">
         <div class="toolbar">
           <div class="seg"><button [class.on]="mode() === 'open'" (click)="setMode('open')">{{ 'Open' | t }}</button><button [class.on]="mode() === 'all'" (click)="setMode('all')">{{ 'All' | t }}</button></div>
+          <div class="input-wrap grow"><span class="lead"><ui-icon name="search" [size]="17" /></span>
+            <input class="input" [placeholder]="'Search message, type or path' | t" [ngModel]="q()" (ngModelChange)="onSearch($event)"></div>
+          <select class="select" style="width:auto" [ngModel]="severity()" (ngModelChange)="severity.set($event); page.set(1); load()">
+            <option value="">{{ 'Any severity' | t }}</option><option value="Error">{{ 'Error' | t }}</option><option value="Warning">{{ 'Warning' | t }}</option><option value="Info">{{ 'Info' | t }}</option>
+          </select>
+          @if (q() || severity()) { <button class="btn sm ghost" (click)="clear()"><ui-icon name="x" [size]="14" />{{ 'Clear filters' | t }}</button> }
           <span class="muted">{{ (total() === 1 ? '{n} entry' : '{n} entries') | t:{ n: total() } }}</span>
         </div>
         <div class="table-wrap"><table class="table">
@@ -59,7 +65,7 @@ import { DrawerComponent } from '../ui/overlays';
       </ui-drawer>
     }`,
   styles: [`
-    .toolbar { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--border); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--border); }
     .seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--border); }
     .seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font-weight: 600; font-size: 12.5px; color: var(--text-2); cursor: pointer; } .seg button.on { background: var(--surface-3); color: var(--text); }
     tr.clickable { cursor: pointer; } .nowrap { white-space: nowrap; } .msg { display: flex; flex-direction: column; max-width: 420px; } .msg small { font-size: 11.5px; }
@@ -80,6 +86,9 @@ export class LogsComponent {
   readonly loading = signal(true);
   readonly open = signal<ErrorLog | null>(null);
   readonly busy = signal(false);
+  readonly q = signal('');
+  readonly severity = signal('');
+  private timer?: ReturnType<typeof setTimeout>;
   notes = '';
   readonly hasItems = computed(() => this.items().length > 0);
 
@@ -87,13 +96,19 @@ export class LogsComponent {
   ago = timeAgo;
   sev(e: ErrorLog) { const s = (e.severity ?? 'Error').toLowerCase(); return s === 'warning' ? 'warn' : s === 'info' || s === 'information' ? 'info' : 'err'; }
   setMode(m: 'open' | 'all') { this.mode.set(m); this.page.set(1); void this.load(); }
+  onSearch(v: string) { this.q.set(v); this.page.set(1); clearTimeout(this.timer); this.timer = setTimeout(() => void this.load(), 350); }
+  clear() { this.q.set(''); this.severity.set(''); this.page.set(1); void this.load(); }
   goto(p: number) { this.page.set(p); void this.load(); }
 
   async load() {
     this.loading.set(true);
     try {
       const r = await this.api.searchErrorLogs({ page: this.page(), pageSize: this.size, sortBy: 'Timestamp', sortDescending: true,
-        filters: this.mode() === 'open' ? [{ column: 'IsResolved', operator: 1, value: 'false' }] : [] });
+        filters: [
+          ...(this.mode() === 'open' ? [{ column: 'IsResolved', operator: 1, value: 'false' }] : []),
+          ...(this.severity() ? [{ column: 'Severity', operator: 1, value: this.severity() }] : []),
+          ...(this.q().trim() ? [{ column: 'Message', operator: 7, value: this.q().trim() }] : []),
+        ] });
       this.items.set(r.items); this.total.set(r.totalCount);
     } catch (e) { this.toast.error(tr('Could not load logs'), errorMessage(e)); }
     finally { this.loading.set(false); }

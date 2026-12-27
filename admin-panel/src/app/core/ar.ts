@@ -117,4 +117,13 @@ export const AR: Record<string, string> = {
   'Too many attempts. Wait a minute and try again.': 'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.', 'This account is temporarily locked.': 'هذا الحساب مقفل مؤقتًا.',
   'You do not have permission to do that.': 'ليست لديك صلاحية لفعل ذلك.', 'Request failed ({s}).': 'فشل الطلب ({s}).', 'Something went wrong.': 'حدث خطأ ما.',
   'You do not have permission to perform this action': 'ليست لديك صلاحية لتنفيذ هذا الإجراء',
+  'Search name, subdomain or email': 'ابحث بالاسم أو النطاق أو البريد',
+  'Any plan': 'أي باقة',
+  'Clear filters': 'مسح التصفية',
+  '{n} center': '{n} مركز',
+  '{n} centers': '{n} مراكز',
+  '{n} branch': '{n} فرع',
+  '{n} branches': '{n} فروع',
+  'Search message, type or path': 'ابحث في الرسالة أو النوع أو المسار',
+  'Any severity': 'أي خطورة',
 };

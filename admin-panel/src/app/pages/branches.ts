@@ -8,7 +8,7 @@ import { Branch } from '../core/models';
 import { StoreService } from '../core/store.service';
 import { ToastService } from '../core/toast.service';
 import { errorMessage } from '../core/util';
-import { AvatarComponent, EmptyComponent } from '../ui/bits';
+import { AvatarComponent, EmptyComponent, PagerComponent } from '../ui/bits';
 import { IconComponent } from '../ui/icon';
 import { DrawerComponent } from '../ui/overlays';
 import { PhoneInputComponent } from '../ui/phone-input';
@@ -18,7 +18,7 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
 
 @Component({
   selector: 'app-branches',
-  imports: [FormsModule, IconComponent, AvatarComponent, EmptyComponent, DrawerComponent, SearchSelectComponent, PhoneInputComponent, TranslatePipe],
+  imports: [FormsModule, IconComponent, AvatarComponent, EmptyComponent, DrawerComponent, SearchSelectComponent, PhoneInputComponent, PagerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -27,12 +27,22 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
         <button class="btn primary" (click)="openNew()"><ui-icon name="plus" [size]="16" />{{ 'New branch' | t }}</button>
       </div>
 
-      <div class="input-wrap" style="max-width:360px;margin-bottom:18px"><span class="lead"><ui-icon name="search" [size]="17" /></span>
-        <input class="input" [placeholder]="'Search branches' | t" [ngModel]="q()" (ngModelChange)="q.set($event)"></div>
+      <div class="toolbar">
+        <div class="input-wrap grow"><span class="lead"><ui-icon name="search" [size]="17" /></span>
+          <input class="input" [placeholder]="'Search branches' | t" [ngModel]="q()" (ngModelChange)="q.set($event); page.set(1)"></div>
+        <div class="seg">
+          <button [class.on]="state() === ''" (click)="state.set(''); page.set(1)">{{ 'All' | t }}</button>
+          <button [class.on]="state() === 'open'" (click)="state.set('open'); page.set(1)">{{ 'Open' | t }}</button>
+          <button [class.on]="state() === 'off'" (click)="state.set('off'); page.set(1)">{{ 'Disabled' | t }}</button>
+        </div>
+        @if (auth.isRoot()) { <ui-search-select style="width:220px" [options]="tenantOptions()" [emptyLabel]="'All centers' | t" [searchPlaceholder]="'Search centers…' | t" [value]="tenantFilter()" (valueChange)="tenantFilter.set($event); page.set(1)" /> }
+        @if (hasFilters()) { <button class="btn sm ghost" (click)="clear()"><ui-icon name="x" [size]="14" />{{ 'Clear filters' | t }}</button> }
+        <span class="muted">{{ (list().length === 1 ? '{n} branch' : '{n} branches') | t:{ n: list().length } }}</span>
+      </div>
 
       <div class="grid stagger">
         @if (!store.loadedBranches()) { @for (i of [1,2,3]; track i) { <div class="skeleton" style="height:210px;border-radius:18px"></div> } }
-        @for (b of list(); track b.id) {
+        @for (b of pageItems(); track b.id) {
           <article class="card br" (click)="edit(b)">
             <header>
               <span class="pin"><ui-icon name="building" [size]="22" /></span>
@@ -55,8 +65,9 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
         }
       </div>
       @if (store.loadedBranches() && list().length === 0) {
-        <div class="card"><ui-empty icon="branch" [title]="'No branches' | t" [text]="'Create your first branch so you can give managers and staff access to it.' | t"><button class="btn primary" (click)="openNew()">{{ 'New branch' | t }}</button></ui-empty></div>
+        <div class="card">@if (store.branches().length) { <ui-empty icon="search" [title]="'No one matches' | t" [text]="'Try a different search or clear the filters.' | t" /> } @else { <ui-empty icon="branch" [title]="'No branches' | t" [text]="'Create your first branch so you can give managers and staff access to it.' | t"><button class="btn primary" (click)="openNew()">{{ 'New branch' | t }}</button></ui-empty> }</div>
       }
+      @if (list().length > size) { <ui-pager [page]="page()" [pageSize]="size" [total]="list().length" (go)="page.set($event)" /> }
     </div>
 
     @if (drawer(); as d) {
@@ -85,6 +96,9 @@ const blank = (): BranchInput => ({ name: '', email: '', phoneNumber: '', enable
       </ui-drawer>
     }`,
   styles: [`
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; } .toolbar .input-wrap { min-width: 240px; max-width: 380px; }
+    .seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--border); }
+    .seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 9px; font-weight: 600; font-size: 12.5px; color: var(--text-2); cursor: pointer; } .seg button.on { background: var(--surface-3); color: var(--text); }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
     .br { padding: 20px; display: flex; flex-direction: column; gap: 16px; cursor: pointer; transition: transform .25s var(--ease), border-color .25s, box-shadow .25s; }
     .br:hover { transform: translateY(-4px); border-color: rgba(192,52,63,.5); box-shadow: 0 24px 44px -24px var(--brand-glow); }
@@ -107,6 +121,12 @@ export class BranchesComponent {
   readonly tenantOptions = computed(() => this.store.tenants().map(t => ({ id: t.id, label: t.name, hint: t.subdomain })));
 
   readonly q = signal('');
+  readonly state = signal<'' | 'open' | 'off'>('');
+  readonly tenantFilter = signal('');
+  readonly size = 12;
+  readonly page = signal(1);
+  readonly hasFilters = computed(() => !!(this.q() || this.state() || this.tenantFilter()));
+  clear() { this.q.set(''); this.state.set(''); this.tenantFilter.set(''); this.page.set(1); }
   readonly drawer = signal<{ branch?: Branch } | null>(null);
   readonly busy = signal(false);
   readonly err = signal('');
@@ -114,8 +134,11 @@ export class BranchesComponent {
 
   readonly list = computed(() => {
     const q = this.q().trim().toLowerCase();
-    return this.store.branches().filter(b => !q || [b.name, b.email, b.addressCity, b.addressCountry].some(x => (x ?? '').toLowerCase().includes(q)));
+    const st = this.state(), tn = this.tenantFilter();
+    return this.store.branches().filter(b => (!q || [b.name, b.email, b.phoneNumber, b.addressStreet, b.addressCity, b.addressCountry].some(x => (x ?? '').toLowerCase().includes(q)))
+      && (!st || (st === 'open' ? b.enabled : !b.enabled)) && (!tn || b.tenantId === tn));
   });
+  readonly pageItems = computed(() => this.list().slice((this.page() - 1) * this.size, this.page() * this.size));
 
   constructor() {
     void this.store.loadBranches(); void this.store.loadUsers();

@@ -1,5 +1,5 @@
 import { TranslatePipe, tr } from '../core/i18n';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
@@ -7,14 +7,14 @@ import { Tenant } from '../core/models';
 import { StoreService } from '../core/store.service';
 import { ToastService } from '../core/toast.service';
 import { errorMessage } from '../core/util';
-import { EmptyComponent } from '../ui/bits';
+import { EmptyComponent, PagerComponent } from '../ui/bits';
 import { IconComponent } from '../ui/icon';
 import { DrawerComponent } from '../ui/overlays';
 import { PhoneInputComponent } from '../ui/phone-input';
 
 @Component({
   selector: 'app-tenants',
-  imports: [FormsModule, IconComponent, EmptyComponent, DrawerComponent, PhoneInputComponent, TranslatePipe],
+  imports: [FormsModule, IconComponent, EmptyComponent, DrawerComponent, PhoneInputComponent, PagerComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -29,9 +29,25 @@ import { PhoneInputComponent } from '../ui/phone-input';
         </div>
       </div>
 
+      <div class="toolbar">
+        <div class="input-wrap grow"><span class="lead"><ui-icon name="search" [size]="17" /></span>
+          <input class="input" [placeholder]="'Search name, subdomain or email' | t" [ngModel]="q()" (ngModelChange)="q.set($event); page.set(1)"></div>
+        <div class="seg">
+          <button [class.on]="status() === ''" (click)="status.set(''); page.set(1)">{{ 'All' | t }}</button>
+          <button [class.on]="status() === '1'" (click)="status.set('1'); page.set(1)">{{ 'Active' | t }}</button>
+          <button [class.on]="status() === '2'" (click)="status.set('2'); page.set(1)">{{ 'Inactive' | t }}</button>
+        </div>
+        <select class="select" style="width:auto" [ngModel]="plan()" (ngModelChange)="plan.set($event); page.set(1)">
+          <option value="">{{ 'Any plan' | t }}</option>
+          @for (p of plans(); track p) { <option [value]="p">{{ p | t }}</option> }
+        </select>
+        @if (hasFilters()) { <button class="btn sm ghost" (click)="clear()"><ui-icon name="x" [size]="14" />{{ 'Clear filters' | t }}</button> }
+        <span class="muted">{{ (filtered().length === 1 ? '{n} center' : '{n} centers') | t:{ n: filtered().length } }}</span>
+      </div>
+
       <div class="grid stagger">
         @if (loading()) { <div class="skeleton" style="height:230px;border-radius:18px"></div> }
-        @for (t of tenants(); track t.id) {
+        @for (t of pageItems(); track t.id) {
           <article class="card t" [class.ro]="!auth.isRoot()" (click)="edit(t)">
             <header><span class="logo"><ui-icon name="building" [size]="24" /></span>
               <div class="grow"><h3>{{ t.name }}</h3><small class="mono muted">{{ t.subdomain }}</small></div>
@@ -46,7 +62,8 @@ import { PhoneInputComponent } from '../ui/phone-input';
           </article>
         }
       </div>
-      @if (!loading() && tenants().length === 0) { <div class="card"><ui-empty icon="building" [title]="'No tenants visible' | t" [text]="'Nothing to show here yet.' | t" /></div> }
+      @if (!loading() && filtered().length === 0) { <div class="card"><ui-empty icon="building" [title]="(tenants().length ? 'No one matches' : 'No tenants visible') | t" [text]="(tenants().length ? 'Try a different search or clear the filters.' : 'Nothing to show here yet.') | t" /></div> }
+      @if (filtered().length > size) { <ui-pager [page]="page()" [pageSize]="size" [total]="filtered().length" (go)="page.set($event)" /> }
     </div>
 
     @if (drawer(); as d) {
@@ -79,6 +96,9 @@ import { PhoneInputComponent } from '../ui/phone-input';
       }
     }`,
   styles: [`
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; } .toolbar .input-wrap { min-width: 240px; max-width: 380px; }
+    .seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--border); }
+    .seg button { border: 0; background: transparent; padding: 7px 12px; border-radius: 9px; font-weight: 600; font-size: 12.5px; color: var(--text-2); cursor: pointer; } .seg button.on { background: var(--surface-3); color: var(--text); }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
     .t { padding: 22px; display: flex; flex-direction: column; gap: 18px; cursor: pointer; transition: transform .25s var(--ease), border-color .25s; } .t:hover { transform: translateY(-3px); border-color: rgba(192,52,63,.5); }
     .t header { display: flex; align-items: center; gap: 14px; } h3 { font-size: 18px; }
@@ -96,6 +116,19 @@ export class TenantsComponent {
   readonly store = inject(StoreService);
   readonly tenants = signal<Tenant[]>([]);
   readonly loading = signal(true);
+  readonly size = 12;
+  readonly page = signal(1);
+  readonly q = signal('');
+  readonly status = signal('');
+  readonly plan = signal('');
+  readonly plans = computed(() => [...new Set(this.tenants().map(t => t.subscriptionPlan).filter((x): x is string => !!x))].sort());
+  readonly hasFilters = computed(() => !!(this.q() || this.status() || this.plan()));
+  readonly filtered = computed(() => {
+    const q = this.q().trim().toLowerCase(), st = this.status(), pl = this.plan();
+    return this.tenants().filter(t => (!q || [t.name, t.subdomain, t.contactEmail].some(x => (x ?? '').toLowerCase().includes(q))) && (!st || String(t.status) === st) && (!pl || t.subscriptionPlan === pl));
+  });
+  readonly pageItems = computed(() => this.filtered().slice((this.page() - 1) * this.size, this.page() * this.size));
+  clear() { this.q.set(''); this.status.set(''); this.plan.set(''); this.page.set(1); }
   readonly drawer = signal<{ mode: 'edit' | 'new'; tenant?: Tenant } | null>(null);
   readonly busy = signal(false);
   readonly err = signal('');
