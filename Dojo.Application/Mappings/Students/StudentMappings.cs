@@ -65,7 +65,13 @@ public static class StudentMappings
             FrozenOn             = student.FrozenOn,
             FrozenByEmail        = student.FrozenByEmail,
             FrozenByName         = student.FrozenByName,
-            RemainingDurationDays = student.RemainingDurationDays
+            RemainingDurationDays = student.RemainingDurationDays,
+            FrozenSince          = student.FrozenOn,
+            FreezeReason         = student.FreezeReason?.ToString(),
+            FreezeNote           = student.FreezeNote,
+            WeightKg             = student.WeightKg,
+            HeightCm             = student.HeightCm,
+            MeasuredOn           = student.MeasuredOn
         };
 
     /// <summary>Anything filled in on the health fields shows the red Medical alert chip.</summary>

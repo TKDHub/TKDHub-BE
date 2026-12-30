@@ -1437,6 +1437,13 @@ namespace Dojo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<string>("FreezeNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<short?>("FreezeReason")
+                        .HasColumnType("smallint");
+
                     b.Property<string>("FrozenByEmail")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
@@ -1455,6 +1462,9 @@ namespace Dojo.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<decimal?>("HeightCm")
+                        .HasColumnType("decimal(5,1)");
 
                     b.Property<string>("Injuries")
                         .HasMaxLength(1000)
@@ -1477,6 +1487,9 @@ namespace Dojo.Infrastructure.Persistence.Migrations
 
                     b.Property<short?>("LeftReason")
                         .HasColumnType("smallint");
+
+                    b.Property<DateOnly?>("MeasuredOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("MedicalConditions")
                         .HasMaxLength(1000)
@@ -1536,6 +1549,9 @@ namespace Dojo.Infrastructure.Persistence.Migrations
                     b.Property<string>("UniformSize")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasColumnType("decimal(5,2)");
 
                     b.HasKey("Id");
 
@@ -1612,6 +1628,84 @@ namespace Dojo.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_StudentActivityLogs_StudentId_CreatedOn");
 
                     b.ToTable("StudentActivityLogs", (string)null);
+                });
+
+            modelBuilder.Entity("Dojo.Domain.Entities.StudentFreeze", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BackByEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("BackByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateOnly?>("BackOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedByEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Days")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("FromDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FrozenByEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("FrozenByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("ModifiedByEmail")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ModifiedByName")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ModifiedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<short>("Reason")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("StatusId")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("IX_StudentFreezes_StudentId");
+
+                    b.ToTable("StudentFreezes", (string)null);
                 });
 
             modelBuilder.Entity("Dojo.Domain.Entities.StudentRankHistory", b =>

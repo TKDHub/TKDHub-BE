@@ -34,12 +34,21 @@ public interface IFamilyRepository
     void Update(Family family);
 }
 
+public interface IStudentFreezeRepository
+{
+    /// <summary>A student's freezes, newest first. Tracked, so changes are saved.</summary>
+    Task<List<StudentFreeze>> GetByStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
+    void Add(StudentFreeze freeze);
+}
+
 public interface IEnrollmentRepository
 {
     Task<Enrollment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<List<Enrollment>> GetByInvoiceAsync(Guid invoiceId, CancellationToken cancellationToken = default);
 
     /// <summary>The student's latest subscription that is not cancelled (by end date), or null.</summary>
+    /// <summary>Every subscription of a student, newest first, cancelled ones included.</summary>
+    Task<List<Enrollment>> GetByStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
     Task<Enrollment?> GetLatestAsync(Guid studentId, CancellationToken cancellationToken = default);
 
     /// <summary>Enrollments of the given students that are not cancelled, newest first.</summary>

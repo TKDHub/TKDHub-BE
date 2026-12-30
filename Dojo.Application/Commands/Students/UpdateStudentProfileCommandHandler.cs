@@ -45,10 +45,16 @@ internal sealed class UpdateStudentProfileCommandHandler : ICommandHandler<Updat
         if (model.StudentId is null)
             return Fail("student id missing", StudentErrors.NotFound);
 
+        var oneField = !string.IsNullOrWhiteSpace(model.FullName);
+        if (oneField)
+        {
+            var (first, last) = StudentDetailsRules.SplitName(model.FullName!);
+            model = model with { FirstName = first, LastName = last };
+        }
+
         if (string.IsNullOrWhiteSpace(model.FirstName))
             return Fail("first name missing", StudentErrors.FirstNameRequired);
-
-        if (string.IsNullOrWhiteSpace(model.LastName))
+        if (!oneField && string.IsNullOrWhiteSpace(model.LastName))
             return Fail("last name missing", StudentErrors.LastNameRequired);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

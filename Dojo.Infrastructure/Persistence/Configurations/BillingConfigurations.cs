@@ -188,6 +188,30 @@ internal sealed class SavedRequestConfiguration : IEntityTypeConfiguration<Saved
     }
 }
 
+internal sealed class StudentFreezeConfiguration : IEntityTypeConfiguration<StudentFreeze>
+{
+    public void Configure(EntityTypeBuilder<StudentFreeze> builder)
+    {
+        builder.ToTable("StudentFreezes");
+        builder.HasKey(f => f.Id);
+
+        builder.Property(f => f.BranchId).IsRequired();
+        builder.Property(f => f.Reason).IsRequired().HasConversion<short>();
+        builder.Property(f => f.Note).HasMaxLength(300);
+        builder.Property(f => f.FrozenByEmail).HasMaxLength(150);
+        builder.Property(f => f.FrozenByName).HasMaxLength(150);
+        builder.Property(f => f.BackByEmail).HasMaxLength(150);
+        builder.Property(f => f.BackByName).HasMaxLength(150);
+
+        builder.HasIndex(f => f.StudentId).HasDatabaseName("IX_StudentFreezes_StudentId");
+
+        builder.Property(f => f.StatusId).IsRequired();
+        builder.Property(f => f.CreatedOn).IsRequired();
+        builder.Property(f => f.CreatedByEmail).IsRequired();
+        builder.Property(f => f.CreatedByName).IsRequired();
+    }
+}
+
 internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
 {
     public void Configure(EntityTypeBuilder<Expense> builder)

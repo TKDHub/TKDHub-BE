@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Dojo.Application.Queries.Enrollments;
+using Dojo.Application.Dtos.Enrollments;
 using Dojo.API.Filters;
 using Dojo.Application.Commands.Students;
 using Dojo.Application.Dtos.Students;
@@ -169,6 +172,50 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
     /// Freezes a student's membership. Snapshots the days remaining until their EndDate
     /// so a future unfreeze can resume the clock from where it was paused.
     /// </summary>
+    /// <summary>Removes the student's photo.</summary>
+    [HttpDelete("{id:guid}/image")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveStudentImage(Guid id, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(
+            new RemoveStudentImageCommand(id, GetUserEmailFromClaims(), GetUserNameFromClaims()), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : NoContent();
+    }
+
+    /// <summary>Sets the latest weight and height.</summary>
+    [HttpPut("{id:guid}/measurements")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(StudentDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> SetMeasurements(
+        Guid id, [FromBody] StudentMeasurementsModel model, CancellationToken cancellationToken = default)
+    {
+        model = model with { StudentId = id, ModifiedByEmail = GetUserEmailFromClaims(), ModifiedByName = GetUserNameFromClaims() };
+        var result = await sender.Send(new SetStudentMeasurementsCommand(model), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>A student's subscriptions, newest first, future and cancelled ones included.</summary>
+    [HttpGet("{id:guid}/enrollments")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(List<EnrollmentDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStudentEnrollments(Guid id, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new GetStudentEnrollmentsQuery(id), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
+    /// <summary>A student's freezes, newest first.</summary>
+    [HttpGet("{id:guid}/freezes")]
+    [RequireSuperAdminOrBranchAdmin]
+    [ProducesResponseType(typeof(List<StudentFreezeDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetStudentFreezes(Guid id, CancellationToken cancellationToken = default)
+    {
+        var result = await sender.Send(new GetStudentFreezesQuery(id), cancellationToken);
+        return result.IsFailure ? ToProblem(result.Error) : Ok(result.Value);
+    }
+
     [HttpPatch("{id:guid}/freeze")]
     [RequireSuperAdminOrBranchAdmin]
     [ProducesResponseType(typeof(StudentDto), StatusCodes.Status200OK)]
@@ -177,9 +224,12 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> FreezeStudent(Guid id, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> FreezeStudent(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] FreezeStudentModel? body = null,
+        CancellationToken cancellationToken = default)
     {
-        var model = new FreezeStudentModel
+        var model = (body ?? new FreezeStudentModel()) with
         {
             StudentId     = id,
             FrozenByEmail = GetUserEmailFromClaims(),

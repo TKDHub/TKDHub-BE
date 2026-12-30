@@ -82,4 +82,13 @@ public sealed class StudentDto
     public string?   FrozenByEmail         { get; init; }
     public string?   FrozenByName          { get; init; }
     public int?      RemainingDurationDays { get; init; }
+
+    /// <summary>The day the running freeze started. Same value as <see cref="FrozenOn"/>.</summary>
+    public DateOnly? FrozenSince  { get; init; }
+    public string?   FreezeReason { get; init; }
+    public string?   FreezeNote   { get; init; }
+
+    public decimal?  WeightKg   { get; init; }
+    public decimal?  HeightCm   { get; init; }
+    public DateOnly? MeasuredOn { get; init; }
 }

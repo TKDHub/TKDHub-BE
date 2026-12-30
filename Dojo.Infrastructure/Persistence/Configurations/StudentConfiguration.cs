@@ -56,6 +56,11 @@ internal sealed class StudentConfiguration : IEntityTypeConfiguration<Student>
 
         builder.Property(s => s.SubscriptionPlanId);
 
+        builder.Property(s => s.FreezeReason).HasConversion<short?>();
+        builder.Property(s => s.FreezeNote).HasMaxLength(300);
+        builder.Property(s => s.WeightKg).HasColumnType("decimal(5,2)");
+        builder.Property(s => s.HeightCm).HasColumnType("decimal(5,1)");
+
         builder.HasOne(s => s.SubscriptionPlan)
             .WithMany(p => p.Students)
             .HasForeignKey(s => s.SubscriptionPlanId)

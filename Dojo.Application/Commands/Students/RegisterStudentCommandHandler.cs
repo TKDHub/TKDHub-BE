@@ -86,16 +86,24 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
         if (branch.TenantId != request.TenantId)
             return Fail("branch belongs to another tenant", StudentErrors.TenantBranchMismatch);
 
+        var oneField = !string.IsNullOrWhiteSpace(model.FullName);
+        if (oneField)
+        {
+            var (first, last) = StudentDetailsRules.SplitName(model.FullName!);
+            model = model with { FirstName = first, LastName = last };
+        }
+
         if (string.IsNullOrWhiteSpace(model.FirstName))
             return Fail("first name missing", StudentErrors.FirstNameRequired);
-
-        if (string.IsNullOrWhiteSpace(model.LastName))
+        if (!oneField && string.IsNullOrWhiteSpace(model.LastName))
             return Fail("last name missing", StudentErrors.LastNameRequired);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (model.DateOfBirth >= today || model.DateOfBirth.Year < 1900)
             return Fail("date of birth invalid", StudentErrors.DateOfBirthInvalid);
 
+        if (StudentDetailsRules.CheckMeasurements(model.WeightKg, model.HeightCm, model.MeasuredOn, today) is { } measurement)
+            return Fail("measurements invalid", measurement);
         if (!Enum.TryParse<BeltLevelEnum>(model.BeltLevel, ignoreCase: true, out var belt) || !Enum.IsDefined(belt))
             return Fail("rank invalid", StudentErrors.RankInvalid);
 
@@ -114,7 +122,7 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
             return Fail("email already registered", StudentErrors.EmailAlreadyExists);
 
         // ── The family ──────────────────────────────────────────────────────────────────────────────
-        var (family, familyError) = await ResolveFamilyAsync(request, phone, cancellationToken);
+        var (family, familyError) = await ResolveFamilyAsync(request with { Model = model }, phone, cancellationToken);
         if (familyError is not null)
             return Fail($"family — {familyError.Code}", familyError);
 
@@ -129,6 +137,9 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
         var student = new Student
         {
             Id                = Guid.CreateVersion7(),
+            WeightKg          = model.WeightKg,
+            HeightCm          = model.HeightCm,
+            MeasuredOn        = model.WeightKg is null && model.HeightCm is null ? null : model.MeasuredOn ?? today,
             BranchId          = request.BranchId,
             TenantId          = request.TenantId,
             FamilyId          = family.Id,
@@ -233,7 +244,7 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
             if (string.IsNullOrEmpty(studentPhone))
                 return (null!, FamilyErrors.PrimaryPhoneRequired);
 
-            var fullName = $"{model.FirstName.Trim()} {model.LastName.Trim()}";
+            var fullName = $"{model.FirstName.Trim()} {model.LastName.Trim()}".Trim();
             familyModel = new FamilyModel
             {
                 Name       = fullName,

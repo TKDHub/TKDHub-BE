@@ -57,6 +57,14 @@ public sealed class Student : AuditableEntity<Guid>, IHasBranch
     public string?   FrozenByName          { get; set; }
     public int?      RemainingDurationDays { get; set; }
 
+    public FreezeReasonEnum? FreezeReason { get; set; }
+    public string?           FreezeNote   { get; set; }
+
+    // ── Latest weight and height ─────────────────────────────────
+    public decimal?  WeightKg   { get; set; }
+    public decimal?  HeightCm   { get; set; }
+    public DateOnly? MeasuredOn { get; set; }
+
     // ── Health and safety (anything filled in shows a Medical alert) ─────────────
     public string? MedicalConditions { get; set; }
     public string? Allergies         { get; set; }

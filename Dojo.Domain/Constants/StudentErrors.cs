@@ -23,6 +23,18 @@ public static class StudentErrors
     public static readonly Error AlreadyActive         = new("Student.AlreadyActive",          "Student is already active.");
     public static readonly Error RenewThroughCheckout  = new("Student.RenewThroughCheckout",   "The subscription has ended. Renew it through checkout.");
 
+    // ── Freeze and return ────────────────────────────────────────
+    public static readonly Error NotRunning          = new("Student.NotRunning",          "Only a student with a running subscription can be frozen.");
+    public static readonly Error FreezeDateInvalid   = new("Student.FreezeDateInvalid",   "The freeze can start today or up to 7 days back, not before the subscription started or the student returned from the last freeze.");
+    public static readonly Error FreezeReasonInvalid = new("Student.FreezeReasonInvalid", "The freeze reason must be Travel, Injury, Studies or Other.");
+    public static readonly Error NoteTooLong         = new("Student.NoteTooLong",         "The note can be up to 300 characters.");
+    public static readonly Error ReturnDateInvalid   = new("Student.ReturnDateInvalid",   "The return day must be between the freeze day and today.");
+
+    // ── Leaving and measurements ─────────────────────────────────
+    public static readonly Error LeaveDateInvalid       = new("Student.LeaveDateInvalid",       "The leave date cannot be in the future or before the student joined.");
+    public static readonly Error MeasurementInvalid     = new("Student.MeasurementInvalid",     "Weight must be 5 to 300 kg and height 50 to 250 cm.");
+    public static readonly Error MeasurementDateInvalid = new("Student.MeasurementDateInvalid", "The day measured cannot be in the future.");
+
     // ── Registration and profile (families, numbers, leaving) ────
     public static readonly Error FamilyRequired        = new("Student.FamilyRequired",         "Either an existing family or the guardian details for a new family are required.");
     public static readonly Error FamilyNotFound        = new("Student.FamilyNotFound",         "Family not found.");

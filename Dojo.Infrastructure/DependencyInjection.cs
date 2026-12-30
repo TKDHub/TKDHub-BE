@@ -40,6 +40,7 @@ namespace Dojo.Infrastructure
             services.AddScoped<IPaymentRepository, PaymentRepository>();
             services.AddScoped<IExpenseRepository, ExpenseRepository>();
             services.AddScoped<ISavedRequestRepository, SavedRequestRepository>();
+            services.AddScoped<IStudentFreezeRepository, StudentFreezeRepository>();
             services.AddScoped<IAuditLogRepository, AuditLogRepository>();
             services.AddScoped<IStudentRankHistoryRepository, StudentRankHistoryRepository>();
 

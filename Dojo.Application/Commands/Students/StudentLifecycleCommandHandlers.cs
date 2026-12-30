@@ -1,3 +1,4 @@
+using Dojo.Domain.Services;
 using Dojo.Application.Dtos.Students;
 using Dojo.Application.Mappings.Billing;
 using Dojo.Application.Mappings.Students;
@@ -25,15 +26,17 @@ internal sealed class MarkStudentLeftCommandHandler : ICommandHandler<MarkStuden
     private readonly IStudentRepository            _students;
     private readonly IStudentActivityLogRepository _activityLog;
     private readonly IUnitOfWork                   _unitOfWork;
+    private readonly TimeProvider                  _time;
     private readonly ILogger<MarkStudentLeftCommandHandler> _logger;
 
     public MarkStudentLeftCommandHandler(
-        IStudentRepository students, IStudentActivityLogRepository activityLog, IUnitOfWork unitOfWork,
+        IStudentRepository students, IStudentActivityLogRepository activityLog, IUnitOfWork unitOfWork, TimeProvider time,
         ILogger<MarkStudentLeftCommandHandler> logger)
     {
         _students    = students;
         _activityLog = activityLog;
         _unitOfWork  = unitOfWork;
+        _time        = time;
         _logger      = logger;
     }
 
@@ -70,7 +73,15 @@ internal sealed class MarkStudentLeftCommandHandler : ICommandHandler<MarkStuden
             return Result.Failure<StudentDto>(StudentErrors.LeaveWhileFrozen);
         }
 
-        student.LeftOn          = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today  = BusinessClock.Today(_time);
+        var leftOn = model.LeftOn ?? today;
+        if (leftOn > today || leftOn < student.JoinedOn)
+        {
+            _logger.LogInformation("MarkStudentLeft: rejected — leave date {LeftOn} out of range", leftOn);
+            return Result.Failure<StudentDto>(StudentErrors.LeaveDateInvalid);
+        }
+
+        student.LeftOn          = leftOn;
         student.LeftReason      = reason;
         student.LeftNote        = string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim();
         student.ModifiedOn      = DateTimeOffset.UtcNow;

@@ -107,6 +107,20 @@ internal sealed class FamilyRepository : IFamilyRepository
     }
 }
 
+internal sealed class StudentFreezeRepository : IStudentFreezeRepository
+{
+    private readonly DojoDbContext _db;
+    public StudentFreezeRepository(DojoDbContext db) => _db = db;
+
+    public Task<List<StudentFreeze>> GetByStudentAsync(Guid studentId, CancellationToken cancellationToken = default)
+        => _db.StudentFreezes
+            .Where(f => f.StudentId == studentId)
+            .OrderByDescending(f => f.FromDate).ThenByDescending(f => f.CreatedOn)
+            .ToListAsync(cancellationToken);
+
+    public void Add(StudentFreeze freeze) => _db.StudentFreezes.Add(freeze);
+}
+
 internal sealed class EnrollmentRepository : IEnrollmentRepository
 {
     private readonly DojoDbContext _db;
@@ -117,6 +131,12 @@ internal sealed class EnrollmentRepository : IEnrollmentRepository
 
     public Task<List<Enrollment>> GetByInvoiceAsync(Guid invoiceId, CancellationToken cancellationToken = default)
         => _db.Enrollments.Where(e => e.InvoiceId == invoiceId).ToListAsync(cancellationToken);
+
+    public Task<List<Enrollment>> GetByStudentAsync(Guid studentId, CancellationToken cancellationToken = default)
+        => _db.Enrollments.AsNoTracking()
+            .Where(e => e.StudentId == studentId)
+            .OrderByDescending(e => e.StartDate).ThenByDescending(e => e.CreatedOn)
+            .ToListAsync(cancellationToken);
 
     public Task<Enrollment?> GetLatestAsync(Guid studentId, CancellationToken cancellationToken = default)
         => _db.Enrollments

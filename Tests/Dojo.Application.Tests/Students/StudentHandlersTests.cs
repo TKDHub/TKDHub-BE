@@ -1,3 +1,4 @@
+using Dojo.Domain.Services;
 using Dojo.Application.Commands.Students;
 using Dojo.Application.Models.Student;
 using Dojo.Application.Queries.Students;
@@ -363,7 +364,17 @@ public class FreezeStudentCommandHandlerTests
     private readonly IStudentActivityLogRepository _activityLogs = Substitute.For<IStudentActivityLogRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 
-    private FreezeStudentCommandHandler CreateSut() => new(_students, _activityLogs, _uow, NullLogger<FreezeStudentCommandHandler>.Instance);
+    private readonly IEnrollmentRepository _enrollments = Substitute.For<IEnrollmentRepository>();
+    private readonly IStudentFreezeRepository _freezes = Substitute.For<IStudentFreezeRepository>();
+
+    public FreezeStudentCommandHandlerTests()
+    {
+        _enrollments.GetActiveByStudentsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<Enrollment>());
+        _freezes.GetByStudentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<StudentFreeze>());
+    }
+
+    private FreezeStudentCommandHandler CreateSut()
+        => new(_students, _activityLogs, _uow, _enrollments, _freezes, TimeProvider.System, NullLogger<FreezeStudentCommandHandler>.Instance);
 
     private static FreezeStudentCommand Command(Guid studentId) =>
         new(new FreezeStudentModel { StudentId = studentId, FrozenByEmail = "a@a.test", FrozenByName = "A" });
@@ -371,7 +382,7 @@ public class FreezeStudentCommandHandlerTests
     [Fact]
     public async Task Handle_WhenNotFound_ReturnsNotFound()
     {
-        _students.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
+        _students.GetByIdNotDeletedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
 
         var result = await CreateSut().Handle(Command(Guid.NewGuid()), default);
 
@@ -382,7 +393,7 @@ public class FreezeStudentCommandHandlerTests
     public async Task Handle_WhenAlreadyFrozen_ReturnsAlreadyFrozen()
     {
         var student = StudentTestData.Make(status: (short)StudentStatusEnum.Frozen);
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
 
         var result = await CreateSut().Handle(Command(student.Id), default);
 
@@ -394,10 +405,10 @@ public class FreezeStudentCommandHandlerTests
     {
         // Mirrors the worked example: StartDate 1/5, 3-month duration (EndDate 1/8), frozen
         // partway through — the days left until EndDate must be preserved, not discarded.
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessClock.Today(TimeProvider.System);
         var student = StudentTestData.Make();
         student.EndDate = today.AddDays(20);
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
 
         var result = await CreateSut().Handle(Command(student.Id), default);
 
@@ -415,17 +426,17 @@ public class FreezeStudentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenEndDateAlreadyPassed_ClampsRemainingDaysToZero()
+    public async Task Handle_WhenEndDateAlreadyPassed_IsRefused()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessClock.Today(TimeProvider.System);
         var student = StudentTestData.Make();
         student.EndDate = today.AddDays(-5); // membership already expired before the freeze
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
 
         var result = await CreateSut().Handle(Command(student.Id), default);
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(0, student.RemainingDurationDays);
+        Assert.Equal(StudentErrors.NotRunning, result.Error);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
 
@@ -435,7 +446,17 @@ public class ReactivateStudentCommandHandlerTests
     private readonly IStudentActivityLogRepository _activityLogs = Substitute.For<IStudentActivityLogRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 
-    private ReactivateStudentCommandHandler CreateSut() => new(_students, _activityLogs, _uow, NullLogger<ReactivateStudentCommandHandler>.Instance);
+    private readonly IEnrollmentRepository _enrollments = Substitute.For<IEnrollmentRepository>();
+    private readonly IStudentFreezeRepository _freezes = Substitute.For<IStudentFreezeRepository>();
+
+    public ReactivateStudentCommandHandlerTests()
+    {
+        _enrollments.GetActiveByStudentsAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<Enrollment>());
+        _freezes.GetByStudentAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new List<StudentFreeze>());
+    }
+
+    private ReactivateStudentCommandHandler CreateSut()
+        => new(_students, _activityLogs, _uow, _enrollments, _freezes, TimeProvider.System, NullLogger<ReactivateStudentCommandHandler>.Instance);
 
     private static ReactivateStudentModel Model(Guid studentId, DateOnly startDate, Guid? planId = null) => new()
     {
@@ -468,24 +489,25 @@ public class ReactivateStudentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenFrozen_ResumesFromRemainingDays()
+    public async Task Handle_WhenFrozen_MovesTheEndByTheDaysAway()
     {
-        // Worked example: frozen with 20 days left — reactivating on a new start date must
-        // land the new EndDate exactly 20 days after it, not recompute from StartDate/duration.
+        // Frozen 10 days ago with 20 days left: back today, 20 days are still left and the start is unchanged.
+        var today = BusinessClock.Today(TimeProvider.System);
         var student = StudentTestData.Make(status: (short)StudentStatusEnum.Frozen);
         student.RemainingDurationDays = 20;
-        student.FrozenOn = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10);
+        student.FrozenOn = today.AddDays(-10);
+        student.StartDate = today.AddDays(-20);
+        student.EndDate = today.AddDays(10);
         student.FrozenByEmail = "old@old.test";
         student.FrozenByName = "Old";
         _students.GetByIdIncludingDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
 
-        var newStart = DateOnly.FromDateTime(DateTime.UtcNow);
-        var result = await CreateSut().Handle(new ReactivateStudentCommand(Model(student.Id, newStart)), default);
+        var result = await CreateSut().Handle(new ReactivateStudentCommand(Model(student.Id, today)), default);
 
         Assert.True(result.IsSuccess);
         Assert.Equal((short)StudentStatusEnum.Active, student.StatusId);
-        Assert.Equal(newStart, student.StartDate);
-        Assert.Equal(newStart.AddDays(20), student.EndDate);
+        Assert.Equal(today.AddDays(-20), student.StartDate);
+        Assert.Equal(today.AddDays(20), student.EndDate);
         Assert.Null(student.FrozenOn);
         Assert.Null(student.FrozenByEmail);
         Assert.Null(student.FrozenByName);
