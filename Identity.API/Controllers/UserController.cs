@@ -193,6 +193,7 @@ namespace Identity.API.Controllers
         [HttpGet("notification-targets")]
         [AllowAnonymous]
         [RequireRestKey]
+        [RequireInternalCall]
         [ProducesResponseType(typeof(List<NotificationTargetDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetNotificationTargets(

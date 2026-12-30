@@ -46,7 +46,7 @@ internal static class AuthTestData
     };
 
     public static AuthenticationResponse MakeAuthResponse(Guid userId) =>
-        new(userId, "jdoe", "jdoe@acme.test", "access-token", "refresh-token", DateTime.UtcNow.AddHours(1));
+        new(userId, "jdoe", "jdoe@acme.test", "access-token", "refresh-token", DateTime.UtcNow.AddHours(1), DateTime.UtcNow.AddDays(30));
 }
 
 public class LoginCommandHandlerTests
@@ -141,6 +141,7 @@ public class LoginCommandHandlerTests
         Assert.True(result.IsSuccess);
         Assert.Equal("access-token", result.Value.AccessToken);
         Assert.Equal("refresh-token", user.RefreshToken);
+        Assert.Equal(authResponse.RefreshTokenExpiresAt, user.RefreshTokenExpiryTime);
         Assert.Equal(0, user.FailedLoginAttempts);
         _users.Received(1).Update(user);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -155,6 +156,9 @@ public class RegisterCommandHandlerTests
     private readonly IPasswordHasher _hasher = Substitute.For<IPasswordHasher>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
     private readonly IUserContext _userContext = Substitute.For<IUserContext>();
+
+    // Register is for a signed-in owner or Root; each test starts as an owner.
+    public RegisterCommandHandlerTests() => _userContext.IsSuperAdmin.Returns(true);
 
     private RegisterCommandHandler CreateSut() =>
         new(_users, _tenants, _branches, _hasher, _uow, _userContext, NullLogger<RegisterCommandHandler>.Instance);
@@ -203,6 +207,17 @@ public class RegisterCommandHandlerTests
             new RegisterCommand(Model() with { Roles = new List<UserRoleEnum> { UserRoleEnum.Root } }), default);
 
         Assert.NotEqual(UserErrors.Forbidden, result.Error);
+    }
+
+    [Fact]
+    public async Task Handle_WhenCallerIsNotOwnerOrRoot_ReturnsForbidden()
+    {
+        _userContext.IsSuperAdmin.Returns(false);
+
+        var result = await CreateSut().Handle(new RegisterCommand(Model()), default);
+
+        Assert.Equal(UserErrors.Forbidden, result.Error);
+        _users.DidNotReceive().Add(Arg.Any<User>());
     }
 
     private static RegisterUserModel Model(Guid? tenantId = null) => new()
@@ -304,8 +319,12 @@ public class RegisterCommandHandlerTests
         _users.ExistsByEmailAsync("jdoe@acme.test", Arg.Any<CancellationToken>()).Returns(false);
         _hasher.HashPassword("P@ss123").Returns("hashed");
         _branches.GetByIdIgnoringFiltersAsync(validBranchId, Arg.Any<CancellationToken>())
-            .Returns(new Branch { Id = validBranchId, Name = "Main", Email = "b@acme.test", CreatedOn = DateTimeOffset.UtcNow, CreatedByEmail = "a", CreatedByName = "A" });
+            .Returns(new Branch { Id = validBranchId, TenantId = tenantId, Name = "Main", Email = "b@acme.test", CreatedOn = DateTimeOffset.UtcNow, CreatedByEmail = "a", CreatedByName = "A" });
         _branches.GetByIdIgnoringFiltersAsync(missingBranchId, Arg.Any<CancellationToken>()).Returns((Branch?)null);
+
+        var otherCenterBranchId = Guid.NewGuid();
+        _branches.GetByIdIgnoringFiltersAsync(otherCenterBranchId, Arg.Any<CancellationToken>())
+            .Returns(new Branch { Id = otherCenterBranchId, TenantId = Guid.NewGuid(), Name = "Theirs", Email = "t@other.test", CreatedOn = DateTimeOffset.UtcNow, CreatedByEmail = "a", CreatedByName = "A" });
 
         User? added = null;
         _users.When(r => r.Add(Arg.Any<User>())).Do(c => added = c.Arg<User>());
@@ -313,7 +332,7 @@ public class RegisterCommandHandlerTests
         var model = Model(tenantId) with
         {
             Roles = new List<UserRoleEnum> { UserRoleEnum.Coach },
-            BranchIds = new List<Guid> { validBranchId, missingBranchId }
+            BranchIds = new List<Guid> { validBranchId, missingBranchId, otherCenterBranchId }
         };
 
         var result = await CreateSut().Handle(new RegisterCommand(model), default);
@@ -369,6 +388,22 @@ public class RefreshTokenCommandHandlerTests
         Assert.Equal(UserErrors.RefreshTokenExpired, result.Error);
     }
 
+    [Theory]
+    [InlineData(2)] // inactive
+    [InlineData(3)] // deleted
+    public async Task Handle_WhenUserNoLongerActive_IssuesNoTokens(short status)
+    {
+        var user = AuthTestData.MakeUser(status: status);
+        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(1);
+        _authService.ValidateRefreshToken("tok").Returns(true);
+        _users.GetByRefreshTokenAsync("tok", Arg.Any<CancellationToken>()).Returns(user);
+
+        var result = await CreateSut().Handle(new RefreshTokenCommand(new RefreshTokenModel { RefreshToken = "tok" }), default);
+
+        Assert.Equal(UserErrors.AccountNotActive, result.Error);
+        _authService.DidNotReceive().GenerateToken(Arg.Any<User>(), Arg.Any<Tenant?>());
+    }
+
     [Fact]
     public async Task Handle_WhenTenantMissing_ReturnsTenantNotFound()
     {
@@ -400,6 +435,7 @@ public class RefreshTokenCommandHandlerTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("refresh-token", user.RefreshToken);
+        Assert.Equal(authResponse.RefreshTokenExpiresAt, user.RefreshTokenExpiryTime);
         _users.Received(1).Update(user);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -479,12 +515,14 @@ public class ChangePasswordCommandHandlerTests
         _users.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _hasher.VerifyPassword("old", user.PasswordHash).Returns(true);
         _hasher.HashPassword("new").Returns("new-hash");
+        user.RefreshToken = "old-token";
 
         var result = await CreateSut().Handle(
             new ChangePasswordCommand(new ChangePasswordModel { UserId = user.Id, OldPassword = "old", NewPassword = "new" }), default);
 
         Assert.True(result.IsSuccess);
         Assert.Equal("new-hash", user.PasswordHash);
+        Assert.Null(user.RefreshToken);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
@@ -698,6 +736,7 @@ public class ResetPasswordCommandHandlerTests
         user.PasswordResetTokenExpiryTime = DateTime.UtcNow.AddMinutes(5);
         user.FailedLoginAttempts = 3;
         user.LockoutEnd = DateTime.UtcNow.AddMinutes(10);
+        user.RefreshToken = "old-token";
         _users.GetByEmailAsync("jdoe@acme.test", Arg.Any<CancellationToken>()).Returns(user);
         _hasher.HashPassword("N3wP@ss").Returns("new-hash");
 
@@ -710,6 +749,7 @@ public class ResetPasswordCommandHandlerTests
         Assert.Null(user.PasswordResetTokenExpiryTime);
         Assert.Equal(0, user.FailedLoginAttempts);
         Assert.Null(user.LockoutEnd);
+        Assert.Null(user.RefreshToken);
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

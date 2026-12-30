@@ -5,6 +5,7 @@ using Identity.Application.Mappings.Users;
 using Identity.Application.Models.Auth;
 using Identity.Domain.Constants;
 using Identity.Domain.Repositories;
+using Shared.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Shared.Application.Messaging;
 using Shared.Domain.Primitives;
@@ -55,6 +56,13 @@ namespace Identity.Application.Commands.Authentications
                 return Result.Failure<AuthDto>(UserErrors.RefreshTokenExpired);
             }
 
+            // A refresh token lives for days, so a disabled or deleted account must be stopped here.
+            if (user.StatusId != (short)EntityStatusEnum.Active)
+            {
+                _logger.LogWarning("Refresh token used for inactive user {UserId}", user.Id);
+                return Result.Failure<AuthDto>(UserErrors.AccountNotActive);
+            }
+
             // Load tenant for JWT claims
             var tenant = await _tenantRepository.GetByIdAsync(user.TenantId, cancellationToken);
             if (tenant is null)
@@ -68,7 +76,7 @@ namespace Identity.Application.Commands.Authentications
 
             // Update user
             user.RefreshToken = authenticationResponse.RefreshToken;
-            user.RefreshTokenExpiryTime = authenticationResponse.ExpiresAt;
+            user.RefreshTokenExpiryTime = authenticationResponse.RefreshTokenExpiresAt;
 
             _userRepository.Update(user);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

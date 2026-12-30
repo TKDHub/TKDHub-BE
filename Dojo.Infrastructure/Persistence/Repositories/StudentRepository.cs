@@ -23,6 +23,27 @@ internal sealed class StudentRepository : IStudentRepository
     // Same tenant/branch scoping as GetByIdAsync (global query filters still apply — no
     // IgnoreQueryFilters here), but also finds soft-deleted (Inactive) students. Needed by
     // reactivation, which must be able to find the record it's about to restore.
+    public async Task<Student?> GetByIdNotDeletedAsync(Guid id, CancellationToken cancellationToken = default)
+        => await NotDeleted(_dbContext.Students.Include(s => s.SubscriptionPlan))
+            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    /// <summary>
+    /// Deleted and expired students share the Inactive status; the activity log tells them apart.
+    /// A student is deleted when a "Deleted" entry has no later expiry or reactivation after it.
+    /// </summary>
+    private IQueryable<Student> NotDeleted(IQueryable<Student> students)
+    {
+        var logs = _dbContext.StudentActivityLogs;
+
+        return students.Where(s => s.StatusId != (short)StudentStatusEnum.Inactive
+            || !logs.Any(deleted => deleted.StudentId == s.Id
+                && deleted.ActivityType == StudentActivityType.Deleted
+                && !logs.Any(later => later.StudentId == s.Id
+                    && (later.ActivityType == StudentActivityType.ExpiredAutomatically
+                        || later.ActivityType == StudentActivityType.Reactivated)
+                    && later.CreatedOn > deleted.CreatedOn)));
+    }
+
     public async Task<Student?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken cancellationToken = default)
         => await _dbContext.Students
             .Include(s => s.SubscriptionPlan)
@@ -46,9 +67,7 @@ internal sealed class StudentRepository : IStudentRepository
 
     public async Task<PagedResult<Student>> GetPagedAsync(PagedRequest request, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
-        var query = _dbContext.Students
-            .Include(s => s.SubscriptionPlan)
-            .Where(s => s.StatusId == (short)StudentStatusEnum.Active);
+        var query = NotDeleted(_dbContext.Students.Include(s => s.SubscriptionPlan));
 
         if (branchId.HasValue)
             query = query.Where(s => s.BranchId == branchId.Value);

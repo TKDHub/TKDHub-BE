@@ -45,7 +45,7 @@ internal sealed class UploadStudentImageCommandHandler : ICommandHandler<UploadS
         _logger.LogInformation("UploadStudentImage: starting for student {StudentId}, file {FileName} ({Length} bytes)",
             request.StudentId, request.FileName, request.Length);
 
-        var student = await _studentRepository.GetByIdAsync(request.StudentId, cancellationToken);
+        var student = await _studentRepository.GetByIdNotDeletedAsync(request.StudentId, cancellationToken);
         if (student is null)
         {
             _logger.LogInformation("UploadStudentImage: student {StudentId} not found", request.StudentId);

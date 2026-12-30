@@ -53,7 +53,8 @@ namespace Identity.Application.Services
             var accessToken = new JwtSecurityTokenHandler().WriteToken(token);
             var refreshToken = GenerateRefreshToken();
 
-            return new AuthenticationResponse(user.Id, user.Username, user.Email, accessToken, refreshToken, expiresAt);
+            return new AuthenticationResponse(user.Id, user.Username, user.Email, accessToken, refreshToken, expiresAt,
+                DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays));
         }
 
         public string GenerateRefreshToken()

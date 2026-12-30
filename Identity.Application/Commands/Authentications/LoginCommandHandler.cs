@@ -86,7 +86,7 @@ namespace Identity.Application.Commands.Authentications
             // Update user
             RecordSuccessfulLogin(user);
             user.RefreshToken = authenticationResponse.RefreshToken;
-            user.RefreshTokenExpiryTime = authenticationResponse.ExpiresAt;
+            user.RefreshTokenExpiryTime = authenticationResponse.RefreshTokenExpiresAt;
 
             _userRepository.Update(user);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

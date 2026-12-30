@@ -1,7 +1,10 @@
+using Dojo.Domain.Entities;
 using Dojo.Domain.Enums;
 using Dojo.Infrastructure.Persistence.Repositories;
 using Dojo.Infrastructure.Tests.Fixtures;
 using Dojo.Infrastructure.Tests.TestData;
+using Shared.Domain.Enums;
+using Shared.Domain.Pagination;
 
 namespace Dojo.Infrastructure.Tests.Students;
 
@@ -56,13 +59,76 @@ public class StudentRepositoryTests(PostgresContainerFixture fixture)
 
         var repository = new StudentRepository(context);
         repository.Remove(removed);
+        context.StudentActivityLogs.Add(Log(removed, StudentActivityType.Deleted));
         await context.SaveChangesAsync();
 
-        var page = await repository.GetPagedAsync(new Shared.Domain.Pagination.PagedRequest());
+        var page = await repository.GetPagedAsync(new PagedRequest());
 
         Assert.Single(page.Items);
         Assert.Equal("Active", page.Items[0].FirstName);
     }
+
+    [Fact]
+    public async Task ListAndGet_ShowFrozenAndExpiredStudents_ButNotDeletedOnes()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        await using var context = fixture.CreateContext(tenantId, branchId);
+
+        var plan = EntityFactory.NewPlan(tenantId, branchId);
+        var active = EntityFactory.NewStudent(tenantId, branchId, plan.Id, "Active");
+        var frozen = EntityFactory.NewStudent(tenantId, branchId, plan.Id, "Frozen");
+        var expired = EntityFactory.NewStudent(tenantId, branchId, plan.Id, "Expired");
+        var deleted = EntityFactory.NewStudent(tenantId, branchId, plan.Id, "Deleted");
+        var returned = EntityFactory.NewStudent(tenantId, branchId, plan.Id, "Returned");
+        frozen.StatusId = (short)StudentStatusEnum.Frozen;
+        expired.StatusId = (short)StudentStatusEnum.Inactive;
+        deleted.StatusId = (short)StudentStatusEnum.Inactive;
+        returned.StatusId = (short)StudentStatusEnum.Inactive;
+        context.SubscriptionPlans.Add(plan);
+        context.Students.AddRange(active, frozen, expired, deleted, returned);
+        context.StudentActivityLogs.AddRange(
+            Log(expired, StudentActivityType.ExpiredAutomatically),
+            Log(deleted, StudentActivityType.Deleted),
+            Log(returned, StudentActivityType.Deleted));
+        await context.SaveChangesAsync();
+
+        // Deleted once, brought back through checkout, then expired again: an expired student, not a deleted one.
+        await Task.Delay(20);
+        context.StudentActivityLogs.Add(Log(returned, StudentActivityType.ExpiredAutomatically));
+        await context.SaveChangesAsync();
+
+        var repository = new StudentRepository(context);
+
+        var page = await repository.GetPagedAsync(new PagedRequest());
+        Assert.Equal(
+            new[] { "Active", "Expired", "Frozen", "Returned" },
+            page.Items.Select(s => s.FirstName).Order());
+
+        Assert.NotNull(await repository.GetByIdNotDeletedAsync(expired.Id));
+        Assert.NotNull(await repository.GetByIdNotDeletedAsync(frozen.Id));
+        Assert.Null(await repository.GetByIdNotDeletedAsync(deleted.Id));
+
+        var onlyFrozen = await repository.GetPagedAsync(new PagedRequest
+        {
+            Filters = [new FilterCriteria { Column = "StatusId", Operator = FilterOperator.Equals, Value = "3" }]
+        });
+        Assert.Equal("Frozen", Assert.Single(onlyFrozen.Items).FirstName);
+    }
+
+    private static StudentActivityLog Log(Student student, StudentActivityType type) => new()
+    {
+        Id = Guid.NewGuid(),
+        TenantId = student.TenantId,
+        BranchId = student.BranchId,
+        StudentId = student.Id,
+        ActivityType = type,
+        Description = type.ToString(),
+        StatusId = (short)EntityStatusEnum.Active,
+        CreatedOn = DateTimeOffset.UtcNow,
+        CreatedByEmail = "a@a.test",
+        CreatedByName = "A"
+    };
 
     [Fact]
     public async Task GetExpiredActiveStudentsAsync_ReturnsOnlyActiveStudentsPastTheirEndDate_AcrossAllTenants()

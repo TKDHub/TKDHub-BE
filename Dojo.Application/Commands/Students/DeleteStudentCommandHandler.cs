@@ -33,7 +33,7 @@ internal sealed class DeleteStudentCommandHandler : ICommandHandler<DeleteStuden
     {
         _logger.LogInformation("DeleteStudent: starting for student {StudentId}", request.StudentId);
 
-        var student = await _studentRepository.GetByIdAsync(request.StudentId, cancellationToken);
+        var student = await _studentRepository.GetByIdNotDeletedAsync(request.StudentId, cancellationToken);
         if (student is null)
         {
             _logger.LogInformation("DeleteStudent: student {StudentId} not found", request.StudentId);

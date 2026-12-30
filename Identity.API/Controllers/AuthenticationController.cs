@@ -14,6 +14,7 @@ namespace Identity.API.Controllers
     public class AuthenticationController(ISender sender) : BaseApiController
     {
         [RequireRestKey]
+        [RequireSuperAdmin]
         [HttpPost("register")]
         [EnableRateLimiting("AuthPolicy")]
         [ProducesResponseType(typeof(RegisterDto), StatusCodes.Status201Created)]

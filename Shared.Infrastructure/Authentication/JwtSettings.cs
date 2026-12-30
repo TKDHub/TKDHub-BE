@@ -11,4 +11,7 @@ public sealed class JwtSettings
     public string Issuer { get; init; } = string.Empty;
     public string Audience { get; init; } = string.Empty;
     public int ExpiryMinutes { get; init; }
+
+    /// <summary>How long a refresh token can be used, counted from when it was issued.</summary>
+    public int RefreshTokenExpiryDays { get; init; } = 30;
 }

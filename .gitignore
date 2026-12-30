@@ -367,3 +367,5 @@ FodyWeavers.xsddojo-app-spec.yaml
 
 # Local-only document with deployed secrets — never commit
 DEPLOYED-SETTINGS.md
+
+apidog/env.*.postman_environment.json

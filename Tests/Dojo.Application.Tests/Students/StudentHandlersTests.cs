@@ -334,7 +334,7 @@ public class DeleteStudentCommandHandlerTests
     [Fact]
     public async Task Handle_WhenNotFound_ReturnsNotFound()
     {
-        _students.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
+        _students.GetByIdNotDeletedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
 
         var result = await CreateSut().Handle(new DeleteStudentCommand(Guid.NewGuid(), "a@a.test", "A"), default);
 
@@ -345,7 +345,7 @@ public class DeleteStudentCommandHandlerTests
     public async Task Handle_WhenFound_RemovesAndSaves()
     {
         var student = StudentTestData.Make();
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
 
         var result = await CreateSut().Handle(new DeleteStudentCommand(student.Id, "a@a.test", "A"), default);
 
@@ -432,11 +432,10 @@ public class FreezeStudentCommandHandlerTests
 public class ReactivateStudentCommandHandlerTests
 {
     private readonly IStudentRepository _students = Substitute.For<IStudentRepository>();
-    private readonly ISubscriptionPlanRepository _plans = Substitute.For<ISubscriptionPlanRepository>();
     private readonly IStudentActivityLogRepository _activityLogs = Substitute.For<IStudentActivityLogRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 
-    private ReactivateStudentCommandHandler CreateSut() => new(_students, _plans, _activityLogs, _uow, NullLogger<ReactivateStudentCommandHandler>.Instance);
+    private ReactivateStudentCommandHandler CreateSut() => new(_students, _activityLogs, _uow, NullLogger<ReactivateStudentCommandHandler>.Instance);
 
     private static ReactivateStudentModel Model(Guid studentId, DateOnly startDate, Guid? planId = null) => new()
     {
@@ -491,74 +490,27 @@ public class ReactivateStudentCommandHandlerTests
         Assert.Null(student.FrozenByEmail);
         Assert.Null(student.FrozenByName);
         Assert.Null(student.RemainingDurationDays);
-        await _plans.DidNotReceive().GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         _activityLogs.Received(1).Add(Arg.Is<StudentActivityLog>(l =>
             l.StudentId == student.Id && l.ActivityType == StudentActivityType.Reactivated));
     }
 
-    [Fact]
-    public async Task Handle_WhenInactive_ReRegistersAgainstItsOwnPlan_WhenNoneGiven()
-    {
-        var plan = StudentTestData.MakePlan();
-        var student = StudentTestData.Make(status: (short)StudentStatusEnum.Inactive);
-        student.SubscriptionPlanId = plan.Id;
-        _students.GetByIdIncludingDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
-        _plans.GetByIdAsync(plan.Id, Arg.Any<CancellationToken>()).Returns(plan);
-
-        var newStart = DateOnly.FromDateTime(DateTime.UtcNow);
-        var result = await CreateSut().Handle(new ReactivateStudentCommand(Model(student.Id, newStart)), default);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal((short)StudentStatusEnum.Active, student.StatusId);
-        Assert.Equal(newStart, student.StartDate);
-        Assert.Equal(newStart.AddMonths(plan.DurationMonths), student.EndDate);
-        Assert.Equal(plan.Price, student.Price);
-        Assert.Equal(plan.DurationMonths, student.DurationMonths);
-    }
-
-    [Fact]
-    public async Task Handle_WhenInactive_UsesGivenPlanInsteadOfExisting()
-    {
-        var newPlan = StudentTestData.MakePlan();
-        newPlan.DurationMonths = 6;
-        var student = StudentTestData.Make(status: (short)StudentStatusEnum.Inactive);
-        _students.GetByIdIncludingDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
-        _plans.GetByIdAsync(newPlan.Id, Arg.Any<CancellationToken>()).Returns(newPlan);
-
-        var newStart = DateOnly.FromDateTime(DateTime.UtcNow);
-        var result = await CreateSut().Handle(new ReactivateStudentCommand(Model(student.Id, newStart, newPlan.Id)), default);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(newPlan.Id, student.SubscriptionPlanId);
-        Assert.Equal(6, student.DurationMonths);
-        Assert.Equal(newStart.AddMonths(6), student.EndDate);
-    }
-
-    [Fact]
-    public async Task Handle_WhenInactiveAndPlanNotFound_ReturnsNoActivePlans()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_WhenInactive_SendsToCheckoutAndGivesNoFreePeriod(bool withPlan)
     {
         var student = StudentTestData.Make(status: (short)StudentStatusEnum.Inactive);
+        var endDate = student.EndDate;
         _students.GetByIdIncludingDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
-        _plans.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((SubscriptionPlan?)null);
 
-        var result = await CreateSut().Handle(new ReactivateStudentCommand(Model(student.Id, DateOnly.FromDateTime(DateTime.UtcNow))), default);
+        var result = await CreateSut().Handle(new ReactivateStudentCommand(
+            Model(student.Id, DateOnly.FromDateTime(DateTime.UtcNow), withPlan ? Guid.NewGuid() : null)), default);
 
-        Assert.Equal(StudentErrors.NoActivePlans, result.Error);
-    }
-
-    [Fact]
-    public async Task Handle_WhenInactiveAndPlanNotActive_ReturnsSubscriptionNotActive()
-    {
-        var plan = StudentTestData.MakePlan(status: (short)EntityStatusEnum.Inactive);
-        var student = StudentTestData.Make(status: (short)StudentStatusEnum.Inactive);
-        student.SubscriptionPlanId = plan.Id;
-        _students.GetByIdIncludingDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
-        _plans.GetByIdAsync(plan.Id, Arg.Any<CancellationToken>()).Returns(plan);
-
-        var result = await CreateSut().Handle(new ReactivateStudentCommand(Model(student.Id, DateOnly.FromDateTime(DateTime.UtcNow))), default);
-
-        Assert.Equal(StudentErrors.SubscriptionNotActive, result.Error);
+        Assert.Equal(StudentErrors.RenewThroughCheckout, result.Error);
+        Assert.Equal((short)StudentStatusEnum.Inactive, student.StatusId);
+        Assert.Equal(endDate, student.EndDate);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }
 
@@ -577,7 +529,7 @@ public class UploadStudentImageCommandHandlerTests
     [Fact]
     public async Task Handle_WhenStudentNotFound_ReturnsNotFound()
     {
-        _students.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
+        _students.GetByIdNotDeletedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
 
         var result = await CreateSut().Handle(Command(Guid.NewGuid()), default);
 
@@ -591,7 +543,7 @@ public class UploadStudentImageCommandHandlerTests
     public async Task Handle_WhenValidationFails_ReturnsMappedError(FileValidationResult validation, string expectedCode)
     {
         var student = StudentTestData.Make();
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
         _images.ValidateFile(1024, "image/png", Arg.Any<long>(), Arg.Any<IReadOnlyCollection<string>>()).Returns(validation);
 
         var result = await CreateSut().Handle(Command(student.Id), default);
@@ -603,7 +555,7 @@ public class UploadStudentImageCommandHandlerTests
     public async Task Handle_WhenUploadThrows_ReturnsImageUploadFailed()
     {
         var student = StudentTestData.Make();
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
         _images.ValidateFile(1024, "image/png", Arg.Any<long>(), Arg.Any<IReadOnlyCollection<string>>()).Returns(FileValidationResult.Valid);
         _images.UploadAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<string>>(_ => throw new InvalidOperationException("cdn down"));
@@ -617,7 +569,7 @@ public class UploadStudentImageCommandHandlerTests
     public async Task Handle_WhenValid_SetsProfileImageUrlAndSaves()
     {
         var student = StudentTestData.Make();
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
         _images.ValidateFile(1024, "image/png", Arg.Any<long>(), Arg.Any<IReadOnlyCollection<string>>()).Returns(FileValidationResult.Valid);
         _images.UploadAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns("https://cdn.test/img.png");
@@ -640,7 +592,7 @@ public class StudentQueryHandlersTests
     [Fact]
     public async Task GetById_WhenNotFound_ReturnsNotFound()
     {
-        _students.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
+        _students.GetByIdNotDeletedAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Student?)null);
 
         var result = await new GetStudentByIdQueryHandler(_students, NullLogger<GetStudentByIdQueryHandler>.Instance)
             .Handle(new GetStudentByIdQuery(Guid.NewGuid()), default);
@@ -652,7 +604,7 @@ public class StudentQueryHandlersTests
     public async Task GetById_WhenFound_ReturnsDto()
     {
         var student = StudentTestData.Make(firstName: "Ali", lastName: "Hassan");
-        _students.GetByIdAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
+        _students.GetByIdNotDeletedAsync(student.Id, Arg.Any<CancellationToken>()).Returns(student);
 
         var result = await new GetStudentByIdQueryHandler(_students, NullLogger<GetStudentByIdQueryHandler>.Instance)
             .Handle(new GetStudentByIdQuery(student.Id), default);

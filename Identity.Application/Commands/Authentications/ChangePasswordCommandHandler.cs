@@ -69,6 +69,10 @@ namespace Identity.Application.Commands.Authentications
 
             user.PasswordHash = newPasswordHash;
 
+            // A new password ends the refresh token, so whoever held it has to sign in again.
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+
             return Result.Success();
         }
     }

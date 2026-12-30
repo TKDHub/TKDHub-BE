@@ -21,6 +21,7 @@ public static class StudentErrors
     public static readonly Error ImageInvalidType      = new("Student.ImageInvalidType",       "Only JPEG, PNG, and WebP images are accepted.");
     public static readonly Error AlreadyFrozen         = new("Student.AlreadyFrozen",          "Student is already frozen.");
     public static readonly Error AlreadyActive         = new("Student.AlreadyActive",          "Student is already active.");
+    public static readonly Error RenewThroughCheckout  = new("Student.RenewThroughCheckout",   "The subscription has ended. Renew it through checkout.");
 
     // ── Registration and profile (families, numbers, leaving) ────
     public static readonly Error FamilyRequired        = new("Student.FamilyRequired",         "Either an existing family or the guardian details for a new family are required.");

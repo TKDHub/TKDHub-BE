@@ -68,6 +68,8 @@ namespace Identity.Application.Commands.Authentications
 
             user.PasswordHash                 = _passwordHasher.HashPassword(request.model.NewPassword);
             user.PasswordResetToken           = null;
+            user.RefreshToken                 = null;
+            user.RefreshTokenExpiryTime       = null;
             user.PasswordResetTokenExpiryTime = null;
             user.FailedLoginAttempts          = 0;
             user.LockoutEnd                   = null;

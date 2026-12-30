@@ -237,6 +237,9 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
             if (result.Error == StudentErrors.AlreadyActive)
                 return Conflict(new { error = result.Error.Description });
 
+            if (result.Error == StudentErrors.RenewThroughCheckout)
+                return Conflict(new { error = result.Error.Description, code = result.Error.Code });
+
             return BadRequest(new { error = result.Error.Description });
         }
 

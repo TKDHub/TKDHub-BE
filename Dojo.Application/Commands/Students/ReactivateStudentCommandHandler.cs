@@ -6,7 +6,6 @@ using Dojo.Domain.Enums;
 using Dojo.Domain.Repositories;
 using Microsoft.Extensions.Logging;
 using Shared.Application.Messaging;
-using Shared.Domain.Enums;
 using Shared.Domain.Primitives;
 
 namespace Dojo.Application.Commands.Students;
@@ -14,27 +13,23 @@ namespace Dojo.Application.Commands.Students;
 public sealed record ReactivateStudentCommand(ReactivateStudentModel Model) : ICommand<StudentDto>;
 
 /// <summary>
-/// Reactivates a Frozen or Inactive (soft-deleted) student. A frozen student resumes the
-/// clock from the days snapshotted at freeze time; an inactive student re-registers against
-/// a subscription plan, exactly like a fresh CreateStudent.
+/// Reactivates a frozen student, who resumes the clock from the days snapshotted at freeze time.
+/// An inactive (expired) student is rejected: renewing goes through checkout.
 /// </summary>
 internal sealed class ReactivateStudentCommandHandler : ICommandHandler<ReactivateStudentCommand, StudentDto>
 {
     private readonly IStudentRepository            _studentRepository;
-    private readonly ISubscriptionPlanRepository   _planRepository;
     private readonly IStudentActivityLogRepository _activityLogRepository;
     private readonly IUnitOfWork                   _unitOfWork;
     private readonly ILogger<ReactivateStudentCommandHandler> _logger;
 
     public ReactivateStudentCommandHandler(
         IStudentRepository            studentRepository,
-        ISubscriptionPlanRepository   planRepository,
         IStudentActivityLogRepository activityLogRepository,
         IUnitOfWork                   unitOfWork,
         ILogger<ReactivateStudentCommandHandler> logger)
     {
         _studentRepository      = studentRepository;
-        _planRepository         = planRepository;
         _activityLogRepository  = activityLogRepository;
         _unitOfWork             = unitOfWork;
         _logger                 = logger;
@@ -69,34 +64,9 @@ internal sealed class ReactivateStudentCommandHandler : ICommandHandler<Reactiva
                 student.EndDate   = model.StartDate.AddDays(student.RemainingDurationDays ?? 0);
                 break;
 
-            default: // Inactive (soft-deleted) — re-register like a fresh CreateStudent
-                var planId = model.SubscriptionPlanId ?? student.SubscriptionPlanId;
-                if (planId is null)
-                {
-                    _logger.LogInformation("ReactivateStudent: student {StudentId} has no plan to re-register against", student.Id);
-                    return Result.Failure<StudentDto>(StudentErrors.NoActivePlans);
-                }
-
-                _logger.LogInformation("ReactivateStudent: re-registering inactive student {StudentId} against plan {PlanId}", student.Id, planId);
-                var plan = await _planRepository.GetByIdAsync(planId.Value, cancellationToken);
-                if (plan is null)
-                {
-                    _logger.LogInformation("ReactivateStudent: plan {PlanId} not found", planId);
-                    return Result.Failure<StudentDto>(StudentErrors.NoActivePlans);
-                }
-
-                if (plan.StatusId != (short)EntityStatusEnum.Active)
-                {
-                    _logger.LogInformation("ReactivateStudent: plan {PlanId} is not active", plan.Id);
-                    return Result.Failure<StudentDto>(StudentErrors.SubscriptionNotActive);
-                }
-
-                student.SubscriptionPlanId = plan.Id;
-                student.Price              = plan.Price;
-                student.DurationMonths     = plan.DurationMonths;
-                student.StartDate          = model.StartDate;
-                student.EndDate            = model.StartDate.AddMonths(plan.DurationMonths);
-                break;
+            default: // Inactive: the subscription ended. A new period is sold through checkout, with an invoice.
+                _logger.LogInformation("ReactivateStudent: rejected — student {StudentId} has to renew through checkout", student.Id);
+                return Result.Failure<StudentDto>(StudentErrors.RenewThroughCheckout);
         }
 
         student.StatusId              = (short)StudentStatusEnum.Active;

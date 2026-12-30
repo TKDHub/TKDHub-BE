@@ -25,7 +25,7 @@ internal sealed class GetStudentByIdQueryHandler : IQueryHandler<GetStudentByIdQ
     {
         _logger.LogInformation("GetStudentById: looking up student {StudentId}", request.StudentId);
 
-        var student = await _studentRepository.GetByIdAsync(request.StudentId, cancellationToken);
+        var student = await _studentRepository.GetByIdNotDeletedAsync(request.StudentId, cancellationToken);
         if (student is null)
         {
             _logger.LogInformation("GetStudentById: student {StudentId} not found", request.StudentId);

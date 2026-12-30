@@ -6,6 +6,8 @@ namespace Dojo.Domain.Repositories;
 public interface IStudentRepository
 {
     Task<Student?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>Active, frozen and expired students; a deleted one is not returned.</summary>
+    Task<Student?> GetByIdNotDeletedAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Student?> GetByIdIncludingDeletedAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Student?> GetByIdIgnoringFiltersAsync(Guid id, CancellationToken cancellationToken = default);
     Task<List<Student>> GetAllAsync(CancellationToken cancellationToken = default);

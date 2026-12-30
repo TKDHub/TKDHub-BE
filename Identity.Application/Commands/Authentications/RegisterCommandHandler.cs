@@ -66,7 +66,8 @@ namespace Identity.Application.Commands.Authentications
                 return Result.Failure<RegisterDto>(UserErrors.InvalidEmailFormat);
             }
 
-            if (request.model.Roles.Contains(UserRoleEnum.Root) && !_userContext.IsRoot)
+            if (!_userContext.IsSuperAdmin
+                || (request.model.Roles.Contains(UserRoleEnum.Root) && !_userContext.IsRoot))
             {
                 _logger.LogInformation("Register: rejected — only Root can create a Root user");
                 return Result.Failure<RegisterDto>(UserErrors.Forbidden);
@@ -117,7 +118,7 @@ namespace Identity.Application.Commands.Authentications
                 foreach (var branchId in request.model.BranchIds)
                 {
                     var branch = await _branchRepository.GetByIdIgnoringFiltersAsync(branchId, cancellationToken);
-                    if (branch is not null)
+                    if (branch is not null && branch.TenantId == request.model.TenantId)
                         user.Branches.Add(branch);
                 }
             }
