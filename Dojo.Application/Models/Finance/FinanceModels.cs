@@ -5,6 +5,9 @@ namespace Dojo.Application.Models.Finance;
 /// <summary>Record a payment against one invoice (docs §10, Payments).</summary>
 public sealed record RecordPaymentModel
 {
+    /// <summary>A GUID the app creates once per save. Sending it again creates nothing and returns the first result.</summary>
+    public Guid? RequestId { get; init; }
+
     public Guid? InvoiceId { get; set; }
 
     /// <summary>More than 0 and at most the invoice's balance. Partial payments over time are the installments.</summary>
@@ -31,6 +34,9 @@ public sealed record RecordPaymentModel
 /// </summary>
 public sealed record PayFamilyBalanceModel
 {
+    /// <summary>A GUID the app creates once per save. Sending it again creates nothing and returns the first result.</summary>
+    public Guid? RequestId { get; init; }
+
     public Guid FamilyId { get; init; }
     public decimal Amount { get; init; }
     public PaymentMethodEnum Method { get; init; }
@@ -56,6 +62,9 @@ public sealed record VoidModel
 /// <summary>An expense (docs §10, Expenses): money paid out, entered by hand.</summary>
 public sealed record ExpenseModel
 {
+    /// <summary>A GUID the app creates once per save. Sending it again creates nothing and returns the first result.</summary>
+    public Guid? RequestId { get; init; }
+
     /// <summary>The day it was paid: today or up to 90 days back. Defaults to today.</summary>
     public DateOnly? Date { get; init; }
 

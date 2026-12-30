@@ -15,6 +15,7 @@ namespace Dojo.API.Extensions
         public static IServiceCollection AddDojoApiServices(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddControllers();
+            services.AddApiErrorFormat();
 
             services.AddEndpointsApiExplorer();
 

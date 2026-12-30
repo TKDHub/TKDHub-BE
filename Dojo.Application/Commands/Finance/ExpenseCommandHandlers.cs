@@ -1,3 +1,4 @@
+using Shared.Domain.Exceptions;
 using Dojo.Application.Dtos.Finance;
 using Dojo.Application.Mappings.Billing;
 using Dojo.Application.Mappings.Finance;
@@ -31,17 +32,19 @@ internal sealed class CreateExpenseCommandHandler : ICommandHandler<CreateExpens
     private readonly IBillingSettingsRepository _settings;
     private readonly IUserContext               _userContext;
     private readonly TimeProvider               _time;
+    private readonly ISavedRequestRepository _requests;
     private readonly IUnitOfWork                _unitOfWork;
     private readonly ILogger<CreateExpenseCommandHandler> _logger;
 
     public CreateExpenseCommandHandler(
         IExpenseRepository expenses, IBillingSettingsRepository settings, IUserContext userContext,
-        TimeProvider time, IUnitOfWork unitOfWork, ILogger<CreateExpenseCommandHandler> logger)
+        TimeProvider time, IUnitOfWork unitOfWork, ISavedRequestRepository requests, ILogger<CreateExpenseCommandHandler> logger)
     {
         _expenses    = expenses;
         _settings    = settings;
         _userContext = userContext;
         _time        = time;
+        _requests = requests;
         _unitOfWork  = unitOfWork;
         _logger      = logger;
     }
@@ -51,6 +54,17 @@ internal sealed class CreateExpenseCommandHandler : ICommandHandler<CreateExpens
         var model = request.Model;
         var today = BusinessClock.Today(_time);
         _logger.LogInformation("CreateExpense: starting — {Category}, amount {Amount}", model.Category, model.Amount);
+
+        if (model.RequestId is { } requestId && await _requests.FindAsync(requestId, cancellationToken) is { } saved)
+        {
+            if (saved.Operation != SavedRequest.Expense
+                || await _expenses.GetByIdAsync(Guid.Parse(saved.Result), cancellationToken) is not { } first
+                || (first.OwnerOnly && !_userContext.IsSuperAdmin))
+                return Fail("request id already used", RequestErrors.AlreadyUsed);
+
+            _logger.LogInformation("CreateExpense: request already saved as {ExpenseId}", first.Id);
+            return Result.Success(first.ToDto((await _settings.GetAsync(cancellationToken))?.Currency ?? "JOD"));
+        }
 
         if (request.BranchId == Guid.Empty)
             return Fail("branch id empty", ExpenseErrors.BranchRequired);
@@ -79,6 +93,7 @@ internal sealed class CreateExpenseCommandHandler : ICommandHandler<CreateExpens
 
         var expense = new Expense
         {
+            Id             = Guid.CreateVersion7(),
             TenantId       = request.TenantId,
             BranchId       = request.BranchId,
             Date           = date,
@@ -97,7 +112,18 @@ internal sealed class CreateExpenseCommandHandler : ICommandHandler<CreateExpens
         };
 
         _expenses.Add(expense);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (model.RequestId is { } newRequestId)
+            _requests.Add(SavedRequest.For(newRequestId, request.TenantId, SavedRequest.Expense, expense.Id.ToString()));
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (ConcurrencyConflictException) when (model.RequestId is not null)
+        {
+            return Fail("same request is being saved", RequestErrors.Busy);
+        }
 
         var currency = (await _settings.GetAsync(cancellationToken))?.Currency ?? "JOD";
         _logger.LogInformation("CreateExpense: succeeded — {ExpenseId}", expense.Id);

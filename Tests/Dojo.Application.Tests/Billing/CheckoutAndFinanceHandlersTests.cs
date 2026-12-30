@@ -379,6 +379,8 @@ public class RecordPaymentCommandHandlerTests
     private readonly IStudentRepository _students = Substitute.For<IStudentRepository>();
     private readonly IDocumentCounterRepository _counters = Substitute.For<IDocumentCounterRepository>();
     private readonly IBillingSettingsRepository _settings = Substitute.For<IBillingSettingsRepository>();
+    private readonly IPaymentRepository _payments = Substitute.For<IPaymentRepository>();
+    private readonly ISavedRequestRepository _requests = Substitute.For<ISavedRequestRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
     private readonly DocumentCounter _counter = new() { Key = "billing-INV-2026", CreatedOn = DateTimeOffset.UtcNow };
 
@@ -386,13 +388,60 @@ public class RecordPaymentCommandHandlerTests
         => _counters.GetOrCreateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_counter);
 
     private RecordPaymentCommandHandler CreateSut()
-        => new(_invoices, _students, _counters, _settings, new FixedClock(), _uow, NullLogger<RecordPaymentCommandHandler>.Instance);
+        => new(_invoices, _students, _counters, _settings, new FixedClock(), _uow, _requests, _payments, NullLogger<RecordPaymentCommandHandler>.Instance);
 
     private static RecordPaymentModel Model(Guid? invoiceId, decimal amount, DateOnly? paidOn = null) => new()
     {
         InvoiceId = invoiceId, Amount = amount, Method = PaymentMethodEnum.Cash, PaidOn = paidOn,
         CreatedByEmail = "staff@a.test", CreatedByName = "Staff"
     };
+
+    [Fact]
+    public async Task Handle_WithRequestId_StoresItWithTheReceipt()
+    {
+        var invoice = BillingTestData.Invoice(_branchId, Guid.NewGuid(), 100m);
+        _invoices.GetByIdAsync(invoice.Id, Arg.Any<CancellationToken>()).Returns(invoice);
+        var requestId = Guid.NewGuid();
+
+        var result = await CreateSut().Handle(new RecordPaymentCommand(Model(invoice.Id, 30m) with { RequestId = requestId }), default);
+
+        _requests.Received(1).Add(Arg.Is<SavedRequest>(r => r.RequestId == requestId
+            && r.Operation == SavedRequest.Payment && r.Result == result.Value.ReceiptNumber && r.TenantId == invoice.TenantId));
+    }
+
+    [Fact]
+    public async Task Handle_SameRequestIdAgain_ReturnsTheFirstReceiptAndSavesNothing()
+    {
+        var invoice = BillingTestData.Invoice(_branchId, Guid.NewGuid(), 100m);
+        _invoices.GetByIdAsync(invoice.Id, Arg.Any<CancellationToken>()).Returns(invoice);
+        var first = await CreateSut().Handle(new RecordPaymentCommand(Model(invoice.Id, 100m)), default);
+        var requestId = Guid.NewGuid();
+        _requests.FindAsync(requestId, Arg.Any<CancellationToken>())
+            .Returns(SavedRequest.For(requestId, invoice.TenantId, SavedRequest.Payment, first.Value.ReceiptNumber));
+        _payments.GetByReceiptNumberAsync(first.Value.ReceiptNumber, Arg.Any<CancellationToken>()).Returns(invoice.Payments.Single());
+        _uow.ClearReceivedCalls();
+
+        // the invoice is paid now, so without the request id this would be refused
+        var repeat = await CreateSut().Handle(new RecordPaymentCommand(Model(invoice.Id, 100m) with { RequestId = requestId }), default);
+
+        Assert.True(repeat.IsSuccess);
+        Assert.Equal(first.Value.ReceiptNumber, repeat.Value.ReceiptNumber);
+        Assert.Single(invoice.Payments);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_RequestIdUsedForSomethingElse_IsRefused()
+    {
+        var requestId = Guid.NewGuid();
+        _requests.FindAsync(requestId, Arg.Any<CancellationToken>())
+            .Returns(SavedRequest.For(requestId, Guid.NewGuid(), SavedRequest.Expense, Guid.NewGuid().ToString()));
+
+        var result = await CreateSut().Handle(new RecordPaymentCommand(Model(Guid.NewGuid(), 10m) with { RequestId = requestId }), default);
+
+        Assert.Equal(RequestErrors.AlreadyUsed, result.Error);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task Handle_PartialPayment_UpdatesBalanceAndTakesTheNextReceiptNumber()
@@ -530,6 +579,8 @@ public class PayFamilyBalanceCommandHandlerTests
     private readonly IStudentRepository _students = Substitute.For<IStudentRepository>();
     private readonly IDocumentCounterRepository _counters = Substitute.For<IDocumentCounterRepository>();
     private readonly IBillingSettingsRepository _settings = Substitute.For<IBillingSettingsRepository>();
+    private readonly IPaymentRepository _payments = Substitute.For<IPaymentRepository>();
+    private readonly ISavedRequestRepository _requests = Substitute.For<ISavedRequestRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
     private readonly DocumentCounter _counter = new() { Key = "billing-INV-2026", CreatedOn = DateTimeOffset.UtcNow };
 
@@ -537,7 +588,36 @@ public class PayFamilyBalanceCommandHandlerTests
         => _counters.GetOrCreateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_counter);
 
     private PayFamilyBalanceCommandHandler CreateSut()
-        => new(_invoices, _students, _counters, _settings, new FixedClock(), _uow, NullLogger<PayFamilyBalanceCommandHandler>.Instance);
+        => new(_invoices, _students, _counters, _settings, new FixedClock(), _uow, _requests, _payments, NullLogger<PayFamilyBalanceCommandHandler>.Instance);
+
+    [Fact]
+    public async Task Handle_SameRequestIdAgain_ReturnsTheSameReceipts()
+    {
+        var familyId = Guid.NewGuid();
+        var oldest = BillingTestData.Invoice(_branchId, familyId, 60m, "INV-2026-00001");
+        var newest = BillingTestData.Invoice(_branchId, familyId, 80m, "INV-2026-00002");
+        _invoices.GetOpenByFamilyAsync(familyId, Arg.Any<CancellationToken>()).Returns(new List<Invoice> { oldest, newest });
+        var model = new PayFamilyBalanceModel
+        {
+            FamilyId = familyId, Amount = 100m, Method = PaymentMethodEnum.Cash, RequestId = Guid.NewGuid(),
+            CreatedByEmail = "staff@a.test", CreatedByName = "Staff"
+        };
+        SavedRequest? stored = null;
+        _requests.When(r => r.Add(Arg.Any<SavedRequest>())).Do(c => stored = c.Arg<SavedRequest>());
+
+        var first = await CreateSut().Handle(new PayFamilyBalanceCommand(model), default);
+
+        _requests.FindAsync(model.RequestId!.Value, Arg.Any<CancellationToken>()).Returns(stored);
+        foreach (var payment in oldest.Payments.Concat(newest.Payments))
+            _payments.GetByReceiptNumberAsync(payment.ReceiptNumber, Arg.Any<CancellationToken>()).Returns(payment);
+        _uow.ClearReceivedCalls();
+
+        var repeat = await CreateSut().Handle(new PayFamilyBalanceCommand(model), default);
+
+        Assert.Equal(first.Value.Select(p => p.ReceiptNumber), repeat.Value.Select(p => p.ReceiptNumber));
+        Assert.Equal(2, repeat.Value.Count);
+        await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task Handle_SplitsTheAmountAcrossOpenInvoicesOldestFirst_OneReceiptEach()
@@ -827,10 +907,11 @@ public class ExpenseCommandHandlerTests
     private readonly IAuditLogRepository _audit = Substitute.For<IAuditLogRepository>();
     private readonly IBillingSettingsRepository _settings = Substitute.For<IBillingSettingsRepository>();
     private readonly IUserContext _user = Substitute.For<IUserContext>();
+    private readonly ISavedRequestRepository _requests = Substitute.For<ISavedRequestRepository>();
     private readonly IUnitOfWork _uow = Substitute.For<IUnitOfWork>();
 
     private CreateExpenseCommandHandler CreateSut()
-        => new(_expenses, _settings, _user, new FixedClock(), _uow, NullLogger<CreateExpenseCommandHandler>.Instance);
+        => new(_expenses, _settings, _user, new FixedClock(), _uow, _requests, NullLogger<CreateExpenseCommandHandler>.Instance);
 
     private VoidExpenseCommandHandler VoidSut()
         => new(_expenses, _audit, _settings, _user, _uow, NullLogger<VoidExpenseCommandHandler>.Instance);
@@ -841,6 +922,26 @@ public class ExpenseCommandHandlerTests
         Category = category, Amount = amount, Date = date, Method = PaymentMethodEnum.Cash, Note = note,
         CreatedByEmail = "m@a.test", CreatedByName = "M"
     };
+
+    [Fact]
+    public async Task Create_SameRequestIdAgain_ReturnsTheFirstExpense()
+    {
+        var model = Model() with { RequestId = Guid.NewGuid() };
+        SavedRequest? stored = null;
+        Expense? saved = null;
+        _requests.When(r => r.Add(Arg.Any<SavedRequest>())).Do(c => stored = c.Arg<SavedRequest>());
+        _expenses.When(r => r.Add(Arg.Any<Expense>())).Do(c => saved = c.Arg<Expense>());
+        var first = await CreateSut().Handle(new CreateExpenseCommand(model, _branchId, _tenantId), default);
+        _requests.FindAsync(model.RequestId!.Value, Arg.Any<CancellationToken>()).Returns(stored);
+        _expenses.GetByIdAsync(saved!.Id, Arg.Any<CancellationToken>()).Returns(saved);
+
+        var repeat = await CreateSut().Handle(new CreateExpenseCommand(model, _branchId, _tenantId), default);
+
+        Assert.Equal(first.Value.Id, repeat.Value.Id);
+        Assert.NotEqual(Guid.Empty, repeat.Value.Id);
+        _expenses.Received(1).Add(Arg.Any<Expense>());
+        await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task Create_Valid_SavesTheExpenseAsToday()

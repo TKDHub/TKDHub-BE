@@ -32,7 +32,7 @@ public class IncomeInvoicesController(ISender sender) : BaseApiController
         var result = await sender.Send(new GetAllIncomeInvoicesQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -48,7 +48,7 @@ public class IncomeInvoicesController(ISender sender) : BaseApiController
         var result = await sender.Send(new GetIncomeInvoiceByIdQuery(id), cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Description });
+            return NotFound(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -79,8 +79,8 @@ public class IncomeInvoicesController(ISender sender) : BaseApiController
 
         if (result.IsFailure)
             return result.Error == IncomeInvoiceErrors.StudentNotFound || result.Error == IncomeInvoiceErrors.BranchNotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return CreatedAtAction(nameof(GetIncomeInvoiceById), new { id = result.Value.Id }, result.Value);
     }
@@ -112,8 +112,8 @@ public class IncomeInvoicesController(ISender sender) : BaseApiController
 
         if (result.IsFailure)
             return result.Error == IncomeInvoiceErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -147,8 +147,8 @@ public class IncomeInvoicesController(ISender sender) : BaseApiController
 
         if (result.IsFailure)
             return result.Error == IncomeInvoiceErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -180,8 +180,8 @@ public class IncomeInvoicesController(ISender sender) : BaseApiController
 
         if (result.IsFailure)
             return result.Error == IncomeInvoiceErrors.NotFound || result.Error == IncomeInvoiceErrors.TransactionNotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }

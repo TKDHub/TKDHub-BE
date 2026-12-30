@@ -1,3 +1,4 @@
+using Shared.Infrastructure.Errors;
 using System.Reflection;
 using System.Text;
 using FluentValidation;
@@ -190,6 +191,7 @@ namespace Shared.Infrastructure.Extensions
         public static IApplicationBuilder UseSharedApiMiddleware(this IApplicationBuilder app, IWebHostEnvironment env, ApiInfo info)
         {
             app.UseGlobalExceptionHandler();
+            app.UseApiErrorBodies();
 
             if (env.IsDevelopment())
                 app.UseSwaggerDocumentation(info);

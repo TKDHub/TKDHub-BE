@@ -40,12 +40,14 @@ internal sealed class RecordPaymentCommandHandler : ICommandHandler<RecordPaymen
     private readonly IDocumentCounterRepository _counters;
     private readonly IBillingSettingsRepository _settings;
     private readonly TimeProvider               _time;
+    private readonly IPaymentRepository _payments;
+    private readonly ISavedRequestRepository _requests;
     private readonly IUnitOfWork                _unitOfWork;
     private readonly ILogger<RecordPaymentCommandHandler> _logger;
 
     public RecordPaymentCommandHandler(
         IInvoiceRepository invoices, IStudentRepository students, IDocumentCounterRepository counters,
-        IBillingSettingsRepository settings, TimeProvider time, IUnitOfWork unitOfWork,
+        IBillingSettingsRepository settings, TimeProvider time, IUnitOfWork unitOfWork, ISavedRequestRepository requests, IPaymentRepository payments,
         ILogger<RecordPaymentCommandHandler> logger)
     {
         _invoices   = invoices;
@@ -53,6 +55,8 @@ internal sealed class RecordPaymentCommandHandler : ICommandHandler<RecordPaymen
         _counters   = counters;
         _settings   = settings;
         _time       = time;
+        _payments = payments;
+        _requests = requests;
         _unitOfWork = unitOfWork;
         _logger     = logger;
     }
@@ -62,6 +66,10 @@ internal sealed class RecordPaymentCommandHandler : ICommandHandler<RecordPaymen
         var model = request.Model;
         var today = BusinessClock.Today(_time);
         _logger.LogInformation("RecordPayment: starting for invoice {InvoiceId}", model.InvoiceId);
+
+        // Checked first: after the first save the balance is lower, so the checks below would refuse the repeat.
+        if (model.RequestId is { } requestId && await _requests.FindAsync(requestId, cancellationToken) is { } saved)
+            return await FirstResultAsync(saved, cancellationToken);
 
         if (model.InvoiceId is null)
             return Fail("invoice id missing", PaymentErrors.InvoiceNotFound);
@@ -118,6 +126,9 @@ internal sealed class RecordPaymentCommandHandler : ICommandHandler<RecordPaymen
         invoice.ModifiedByEmail   = model.CreatedByEmail;
         invoice.ModifiedByName    = model.CreatedByName;
 
+        if (model.RequestId is { } newRequestId)
+            _requests.Add(SavedRequest.For(newRequestId, invoice.TenantId, SavedRequest.Payment, payment.ReceiptNumber));
+
         // The due date moves only while something is left, and never before the issue date.
         if (invoice.Balance > 0 && model.DueDate is { } due)
             invoice.DueDate = due < invoice.IssueDate ? invoice.IssueDate : due;
@@ -146,6 +157,17 @@ internal sealed class RecordPaymentCommandHandler : ICommandHandler<RecordPaymen
     /// Clears the Balance due badge of each student on the given (now fully paid) invoices who owes nothing else. The
     /// badge is a hint for lists; the invoices stay the truth.
     /// </summary>
+    private async Task<Result<PaymentDto>> FirstResultAsync(SavedRequest saved, CancellationToken cancellationToken)
+    {
+        if (saved.Operation != SavedRequest.Payment
+            || await _payments.GetByReceiptNumberAsync(saved.Result, cancellationToken) is not { } payment)
+            return Fail("request id already used", RequestErrors.AlreadyUsed);
+
+        _logger.LogInformation("RecordPayment: request already saved as {Receipt}", payment.ReceiptNumber);
+        var currency = (await _settings.GetAsync(cancellationToken))?.Currency ?? "JOD";
+        return Result.Success(payment.ToDto(currency));
+    }
+
     private async Task ClearBalanceBadgesAsync(IReadOnlyCollection<Invoice> paid, CancellationToken cancellationToken)
     {
         var paidIds    = paid.Select(i => i.Id).ToList();
@@ -187,12 +209,14 @@ internal sealed class PayFamilyBalanceCommandHandler : ICommandHandler<PayFamily
     private readonly IDocumentCounterRepository _counters;
     private readonly IBillingSettingsRepository _settings;
     private readonly TimeProvider               _time;
+    private readonly IPaymentRepository _payments;
+    private readonly ISavedRequestRepository _requests;
     private readonly IUnitOfWork                _unitOfWork;
     private readonly ILogger<PayFamilyBalanceCommandHandler> _logger;
 
     public PayFamilyBalanceCommandHandler(
         IInvoiceRepository invoices, IStudentRepository students, IDocumentCounterRepository counters,
-        IBillingSettingsRepository settings, TimeProvider time, IUnitOfWork unitOfWork,
+        IBillingSettingsRepository settings, TimeProvider time, IUnitOfWork unitOfWork, ISavedRequestRepository requests, IPaymentRepository payments,
         ILogger<PayFamilyBalanceCommandHandler> logger)
     {
         _invoices   = invoices;
@@ -200,6 +224,8 @@ internal sealed class PayFamilyBalanceCommandHandler : ICommandHandler<PayFamily
         _counters   = counters;
         _settings   = settings;
         _time       = time;
+        _payments = payments;
+        _requests = requests;
         _unitOfWork = unitOfWork;
         _logger     = logger;
     }
@@ -209,6 +235,9 @@ internal sealed class PayFamilyBalanceCommandHandler : ICommandHandler<PayFamily
         var model = request.Model;
         var today = BusinessClock.Today(_time);
         _logger.LogInformation("PayFamilyBalance: starting for family {FamilyId}", model.FamilyId);
+
+        if (model.RequestId is { } requestId && await _requests.FindAsync(requestId, cancellationToken) is { } saved)
+            return await FirstResultAsync(saved, cancellationToken);
 
         var amount = Math.Round(model.Amount, 3);
         if (amount <= 0)
@@ -277,6 +306,10 @@ internal sealed class PayFamilyBalanceCommandHandler : ICommandHandler<PayFamily
         }
 
         // Clear the Balance due badge of students whose every open invoice was just paid in full.
+        if (model.RequestId is { } newRequestId)
+            _requests.Add(SavedRequest.For(newRequestId, payments[0].Invoice.TenantId, SavedRequest.FamilyPayment,
+                payments.Select(p => p.Payment.ReceiptNumber).ToArray()));
+
         var fullyPaid  = payments.Where(p => p.Invoice.Balance == 0).Select(p => p.Invoice).ToList();
         var paidIds    = fullyPaid.Select(i => i.Id).ToList();
         var studentIds = fullyPaid.SelectMany(i => i.Lines).Where(l => l.StudentId.HasValue).Select(l => l.StudentId!.Value).Distinct().ToList();
@@ -305,6 +338,24 @@ internal sealed class PayFamilyBalanceCommandHandler : ICommandHandler<PayFamily
         var currency = (await _settings.GetAsync(cancellationToken))?.Currency ?? "JOD";
         _logger.LogInformation("PayFamilyBalance: succeeded — {Count} receipt(s)", payments.Count);
         return Result.Success(payments.Select(p => p.Payment.ToDto(currency, p.Invoice.Number)).ToList());
+    }
+
+    private async Task<Result<List<PaymentDto>>> FirstResultAsync(SavedRequest saved, CancellationToken cancellationToken)
+    {
+        if (saved.Operation != SavedRequest.FamilyPayment)
+            return Fail("request id already used", RequestErrors.AlreadyUsed);
+
+        var currency = (await _settings.GetAsync(cancellationToken))?.Currency ?? "JOD";
+        var receipts = new List<PaymentDto>();
+        foreach (var number in saved.Result.Split(','))
+        {
+            if (await _payments.GetByReceiptNumberAsync(number, cancellationToken) is not { } payment)
+                return Fail("request id already used in another branch", RequestErrors.AlreadyUsed);
+            receipts.Add(payment.ToDto(currency));
+        }
+
+        _logger.LogInformation("PayFamilyBalance: request already saved — {Count} receipt(s)", receipts.Count);
+        return Result.Success(receipts);
     }
 
     private static string? Clean(string? value)

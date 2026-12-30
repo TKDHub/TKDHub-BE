@@ -30,12 +30,12 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
             {
                 if (result.Error == UserErrors.EmailAlreadyExists || result.Error == UserErrors.UsernameAlreadyExists)
-                    return Conflict(new { error = result.Error.Description });
+                    return Conflict(ErrorBody.From(result.Error));
 
                 if (result.Error == TenantErrors.NotFound)
-                    return NotFound(new { error = result.Error.Description });
+                    return NotFound(ErrorBody.From(result.Error));
 
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
             }
 
             return StatusCode(StatusCodes.Status201Created, result.Value);
@@ -55,9 +55,9 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
             {
                 if (result.Error == UserErrors.AccountLockedOut)
-                    return StatusCode(StatusCodes.Status423Locked, new { error = result.Error.Description });
+                    return StatusCode(StatusCodes.Status423Locked, ErrorBody.From(result.Error));
 
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
             }
 
             return Ok(result.Value);
@@ -74,7 +74,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new RefreshTokenCommand(model), cancellationToken);
 
             if (result.IsFailure)
-                return Unauthorized(new { error = result.Error.Description });
+                return Unauthorized(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -90,7 +90,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new ForgotPasswordCommand(model), cancellationToken);
 
             if (result.IsFailure)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             return Ok(new { message = result.Value });
         }
@@ -107,7 +107,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new VerifyOtpCommand(model), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(new { message = result.Value });
         }
@@ -127,9 +127,9 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
             {
                 if (result.Error == UserErrors.UserNotFound)
-                    return NotFound(new { error = result.Error.Description });
+                    return NotFound(ErrorBody.From(result.Error));
 
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
             }
 
             return Ok(new { message = result.Value });

@@ -30,7 +30,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetAllTenantsQuery(request), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -47,7 +47,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetTenantByIdQuery(id), cancellationToken);
 
             if (result.IsFailure)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -61,7 +61,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetTenantBySubdomainQuery(subdomain), cancellationToken);
 
             if (result.IsFailure || (!userContext.IsRoot && result.Value.Id != tenantContext.TenantId))
-                return NotFound(new { error = "Tenant not found." });
+                return NotFound(new ErrorBody("Tenant not found.", "Tenant.NotFound"));
 
             return Ok(result.Value);
         }
@@ -77,7 +77,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new CreateTenantCommand(model), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return CreatedAtAction(nameof(GetTenantById), new { id = result.Value.Id }, result.Value);
         }
@@ -94,7 +94,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new UpdateTenantCommand(model), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -113,9 +113,9 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
             {
                 if (result.Error == TenantErrors.NotFound)
-                    return NotFound(new { error = result.Error.Description });
+                    return NotFound(ErrorBody.From(result.Error));
 
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
             }
 
             return NoContent();

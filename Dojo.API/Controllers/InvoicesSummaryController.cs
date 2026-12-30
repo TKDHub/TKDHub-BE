@@ -30,7 +30,7 @@ public class InvoicesSummaryController(ISender sender) : BaseApiController
         var result = await sender.Send(new GetInvoicesSummaryQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }

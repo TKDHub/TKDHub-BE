@@ -28,7 +28,7 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
         var result = await sender.Send(new GetAllClassesQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -44,7 +44,7 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
         var result = await sender.Send(new GetClassByIdQuery(id), cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Description });
+            return NotFound(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -73,8 +73,8 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
 
         if (result.IsFailure)
             return result.Error == ClassErrors.NameAlreadyExists
-                ? Conflict(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? Conflict(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return CreatedAtAction(nameof(GetClassById), new { id = result.Value.Id }, result.Value);
     }
@@ -105,12 +105,12 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
         if (result.IsFailure)
         {
             if (result.Error == ClassErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == ClassErrors.NameAlreadyExists)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -132,12 +132,12 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
         if (result.IsFailure)
         {
             if (result.Error == ClassErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == ClassErrors.HasActiveStudents)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return NoContent();
@@ -166,8 +166,8 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
 
         if (result.IsFailure)
             return result.Error == ClassErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -195,8 +195,8 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
 
         if (result.IsFailure)
             return result.Error == ClassErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -223,9 +223,9 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
         if (result.IsFailure)
         {
             if (result.Error == ClassErrors.NotFound || result.Error == ClassErrors.TargetClassNotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -243,7 +243,7 @@ public class ClassesController(ISender sender, IBranchContext branchContext, ITe
         var result = await sender.Send(new GetStudentsWithClassesQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }

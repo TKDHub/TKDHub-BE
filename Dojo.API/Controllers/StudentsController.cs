@@ -27,7 +27,7 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         var result = await sender.Send(new GetAllStudentsQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -42,7 +42,7 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         var result = await sender.Send(new GetStudentByIdQuery(id), cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Description });
+            return NotFound(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -70,8 +70,8 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
 
         if (result.IsFailure)
             return result.Error == StudentErrors.EmailAlreadyExists
-                ? Conflict(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? Conflict(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return CreatedAtAction(nameof(GetStudentById), new { id = result.Value.Id }, result.Value);
     }
@@ -101,12 +101,12 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         if (result.IsFailure)
         {
             if (result.Error == StudentErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == StudentErrors.EmailAlreadyExists)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -139,8 +139,8 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
 
         if (result.IsFailure)
             return result.Error == StudentErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return Ok(new { url = result.Value });
     }
@@ -159,8 +159,8 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
 
         if (result.IsFailure)
             return result.Error == StudentErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return NoContent();
     }
@@ -191,12 +191,12 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         if (result.IsFailure)
         {
             if (result.Error == StudentErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == StudentErrors.AlreadyFrozen)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -232,15 +232,15 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         if (result.IsFailure)
         {
             if (result.Error == StudentErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == StudentErrors.AlreadyActive)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
             if (result.Error == StudentErrors.RenewThroughCheckout)
-                return Conflict(new { error = result.Error.Description, code = result.Error.Code });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -359,7 +359,7 @@ public class StudentsController(ISender sender, IBranchContext branchContext, IT
         var result = await sender.Send(new GetStudentActivityLogsQuery(id, request), cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Description });
+            return NotFound(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }

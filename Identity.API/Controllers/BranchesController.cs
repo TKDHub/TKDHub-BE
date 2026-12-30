@@ -24,7 +24,7 @@ public class BranchesController(ISender sender) : BaseApiController
         var result = await sender.Send(new GetAllBranchesQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -39,7 +39,7 @@ public class BranchesController(ISender sender) : BaseApiController
         var result = await sender.Send(new GetBranchByIdQuery(id), cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Description });
+            return NotFound(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -57,8 +57,8 @@ public class BranchesController(ISender sender) : BaseApiController
 
         if (result.IsFailure)
             return result.Error == BranchErrors.NameAlreadyExists
-                ? Conflict(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? Conflict(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return CreatedAtAction(nameof(GetBranchById), new { id = result.Value.Id }, result.Value);
     }
@@ -80,12 +80,12 @@ public class BranchesController(ISender sender) : BaseApiController
         if (result.IsFailure)
         {
             if (result.Error == BranchErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == BranchErrors.NameAlreadyExists)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -103,8 +103,8 @@ public class BranchesController(ISender sender) : BaseApiController
 
         if (result.IsFailure)
             return result.Error == BranchErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return NoContent();
     }

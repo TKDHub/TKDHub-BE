@@ -9,6 +9,9 @@ namespace Dojo.Application.Models.Student;
 /// </summary>
 public sealed record RegisterStudentModel
 {
+    /// <summary>A GUID the app creates once per save. Sending it again creates nothing and returns the first result.</summary>
+    public Guid? RequestId { get; init; }
+
     // ── The family ───────────────────────────────────────────────
     /// <summary>An existing family at this branch (found by phone). Leave empty to create a new one.</summary>
     public Guid? FamilyId { get; init; }
@@ -36,7 +39,7 @@ public sealed record RegisterStudentModel
     public string   Gender      { get; init; } = string.Empty;
 
     // ── Taekwondo ────────────────────────────────────────────────
-    /// <summary>The rank the student starts with: <c>White</c> … <c>BlackIV</c>. Defaults to White.</summary>
+    /// <summary>The rank the student starts with: <c>White</c> … <c>BlackIX</c>. Defaults to White.</summary>
     public string  BeltLevel    { get; init; } = "White";
     public DateOnly? JoinedOn   { get; init; }
     public string? FederationId { get; init; }

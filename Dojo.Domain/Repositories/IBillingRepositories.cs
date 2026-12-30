@@ -86,6 +86,12 @@ public interface IPaymentRepository
     void Update(Payment payment);
 }
 
+public interface ISavedRequestRepository
+{
+    Task<SavedRequest?> FindAsync(Guid requestId, CancellationToken cancellationToken = default);
+    void Add(SavedRequest request);
+}
+
 public interface IExpenseRepository
 {
     Task<Expense?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

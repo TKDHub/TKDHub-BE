@@ -21,6 +21,7 @@ namespace Identity.API.Extensions
         public static IServiceCollection AddIdentityApiServices(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddControllers();
+            services.AddApiErrorFormat();
 
             services.AddEndpointsApiExplorer();
 

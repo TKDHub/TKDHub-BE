@@ -115,6 +115,8 @@ export const AR: Record<string, string> = {
   // errors
   'Cannot reach the Identity API. Check the connection settings.': 'تعذّر الوصول إلى واجهة الهوية. تحقق من إعدادات الاتصال.',
   'Too many attempts. Wait a minute and try again.': 'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.', 'This account is temporarily locked.': 'هذا الحساب مقفل مؤقتًا.',
+  'Sign in again.': 'سجّل الدخول مرة أخرى.', 'Not found.': 'غير موجود.',
+  'The request is not valid.': 'الطلب غير صالح.', 'The request failed.': 'فشل الطلب.',
   'You do not have permission to do that.': 'ليست لديك صلاحية لفعل ذلك.', 'Request failed ({s}).': 'فشل الطلب ({s}).', 'Something went wrong.': 'حدث خطأ ما.',
   'You do not have permission to perform this action': 'ليست لديك صلاحية لتنفيذ هذا الإجراء',
   'Search name, subdomain or email': 'ابحث بالاسم أو النطاق أو البريد',

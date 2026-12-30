@@ -15,5 +15,10 @@ public enum BeltLevelEnum : short
     BlackI   = 11,
     BlackII  = 12,
     BlackIII = 13,
-    BlackIV  = 14
+    BlackIV  = 14,
+    BlackV   = 15,
+    BlackVI  = 16,
+    BlackVII = 17,
+    BlackVIII = 18,
+    BlackIX  = 19
 }

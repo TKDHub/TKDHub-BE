@@ -47,7 +47,7 @@ namespace Dojo.API.Controllers
         /// </summary>
         protected IActionResult ToProblem(Error error)
         {
-            var body = new { error = error.Description, code = error.Code };
+            var body = ErrorBody.From(error);
 
             if (error.Code.EndsWith(".NotFound", StringComparison.Ordinal))
                 return NotFound(body);
@@ -59,7 +59,7 @@ namespace Dojo.API.Controllers
             [
                 ".CounterBusy", ".AlreadySaved", ".PlanChanged", ".SubscriptionChanged", ".BalanceChanged",
                 ".AlreadyVoid", ".AlreadyLeft", ".NotLeft", ".DuplicateStudent", ".NameAlreadyExists", ".HasPayments",
-                ".NotLatestSubscription", ".DurationLocked"
+                ".NotLatestSubscription", ".DurationLocked", ".AlreadyUsed", ".Busy"
             ];
 
             return conflicts.Any(c => error.Code.EndsWith(c, StringComparison.Ordinal))

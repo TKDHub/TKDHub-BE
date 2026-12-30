@@ -31,7 +31,7 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
         var result = await sender.Send(new GetAllSubscriptionPlansQuery(request), cancellationToken);
 
         if (result.IsFailure)
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -47,7 +47,7 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
         var result = await sender.Send(new GetSubscriptionPlanByIdQuery(id), cancellationToken);
 
         if (result.IsFailure)
-            return NotFound(new { error = result.Error.Description });
+            return NotFound(ErrorBody.From(result.Error));
 
         return Ok(result.Value);
     }
@@ -74,8 +74,8 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
 
         if (result.IsFailure)
             return result.Error == SubscriptionPlanErrors.NameAlreadyExists
-                ? Conflict(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? Conflict(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return CreatedAtAction(nameof(GetSubscriptionPlanById), new { id = result.Value.Id }, result.Value);
     }
@@ -106,12 +106,12 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
         if (result.IsFailure)
         {
             if (result.Error == SubscriptionPlanErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             if (result.Error == SubscriptionPlanErrors.NameAlreadyExists)
-                return Conflict(new { error = result.Error.Description });
+                return Conflict(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return Ok(result.Value);
@@ -151,9 +151,9 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
         if (result.IsFailure)
         {
             if (result.Error == SubscriptionPlanErrors.NotFound)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
-            return BadRequest(new { error = result.Error.Description });
+            return BadRequest(ErrorBody.From(result.Error));
         }
 
         return NoContent();
@@ -173,8 +173,8 @@ public class SubscriptionPlansController(ISender sender, IBranchContext branchCo
 
         if (result.IsFailure)
             return result.Error == SubscriptionPlanErrors.NotFound
-                ? NotFound(new { error = result.Error.Description })
-                : BadRequest(new { error = result.Error.Description });
+                ? NotFound(ErrorBody.From(result.Error))
+                : BadRequest(ErrorBody.From(result.Error));
 
         return NoContent();
     }

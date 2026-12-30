@@ -219,6 +219,17 @@ internal sealed class InvoiceRepository : IInvoiceRepository
     }
 }
 
+internal sealed class SavedRequestRepository : ISavedRequestRepository
+{
+    private readonly DojoDbContext _db;
+    public SavedRequestRepository(DojoDbContext db) => _db = db;
+
+    public Task<SavedRequest?> FindAsync(Guid requestId, CancellationToken cancellationToken = default)
+        => _db.SavedRequests.AsNoTracking().FirstOrDefaultAsync(r => r.RequestId == requestId, cancellationToken);
+
+    public void Add(SavedRequest request) => _db.SavedRequests.Add(request);
+}
+
 internal sealed class PaymentRepository : IPaymentRepository
 {
     private readonly DojoDbContext _db;

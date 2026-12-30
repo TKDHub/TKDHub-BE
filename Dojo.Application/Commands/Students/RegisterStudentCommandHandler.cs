@@ -33,6 +33,7 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
     private readonly IStudentActivityLogRepository _activityLog;
     private readonly IBillingSettingsRepository    _settings;
     private readonly IBranchService                _branchService;
+    private readonly ISavedRequestRepository _requests;
     private readonly IUnitOfWork                   _unitOfWork;
     private readonly ILogger<RegisterStudentCommandHandler> _logger;
 
@@ -44,7 +45,7 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
         IStudentActivityLogRepository activityLog,
         IBillingSettingsRepository settings,
         IBranchService branchService,
-        IUnitOfWork unitOfWork,
+        IUnitOfWork unitOfWork, ISavedRequestRepository requests,
         ILogger<RegisterStudentCommandHandler> logger)
     {
         _students      = students;
@@ -54,6 +55,7 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
         _activityLog   = activityLog;
         _settings      = settings;
         _branchService = branchService;
+        _requests = requests;
         _unitOfWork    = unitOfWork;
         _logger        = logger;
     }
@@ -62,6 +64,17 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
     {
         var model = request.Model;
         _logger.LogInformation("RegisterStudent: starting for branch {BranchId}", request.BranchId);
+
+        // Checked first: the duplicate-name check below would refuse the repeat.
+        if (model.RequestId is { } requestId && await _requests.FindAsync(requestId, cancellationToken) is { } saved)
+        {
+            if (saved.Operation != SavedRequest.Student
+                || await _students.GetByIdNotDeletedAsync(Guid.Parse(saved.Result), cancellationToken) is not { } first)
+                return Fail("request id already used", RequestErrors.AlreadyUsed);
+
+            _logger.LogInformation("RegisterStudent: request already saved as {StudentId}", first.Id);
+            return Result.Success(first.ToDto());
+        }
 
         if (request.BranchId == Guid.Empty)
             return Fail("branch id empty", StudentErrors.BranchRequired);
@@ -115,6 +128,7 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
 
         var student = new Student
         {
+            Id                = Guid.CreateVersion7(),
             BranchId          = request.BranchId,
             TenantId          = request.TenantId,
             FamilyId          = family.Id,
@@ -171,6 +185,9 @@ internal sealed class RegisterStudentCommandHandler : ICommandHandler<RegisterSt
             request.TenantId, request.BranchId, student.Id,
             StudentActivityType.Created, $"Student {student.FullName} was registered as {StudentStatusCalculator.FormatNumber(number)}.",
             model.CreatedByEmail, model.CreatedByName));
+
+        if (model.RequestId is { } newRequestId)
+            _requests.Add(SavedRequest.For(newRequestId, request.TenantId, SavedRequest.Student, student.Id.ToString()));
 
         _logger.LogInformation("RegisterStudent: saving changes (student number {Number})", number);
 

@@ -166,6 +166,28 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
     }
 }
 
+internal sealed class SavedRequestConfiguration : IEntityTypeConfiguration<SavedRequest>
+{
+    public void Configure(EntityTypeBuilder<SavedRequest> builder)
+    {
+        builder.ToTable("SavedRequests");
+        builder.HasKey(r => r.Id);
+
+        builder.Property(r => r.Operation).IsRequired().HasMaxLength(20);
+        builder.Property(r => r.Result).IsRequired().HasMaxLength(400);
+
+        // One save per request id: two copies arriving together cannot both be stored.
+        builder.HasIndex(r => new { r.TenantId, r.RequestId })
+            .IsUnique()
+            .HasDatabaseName("IX_SavedRequests_TenantId_RequestId");
+
+        builder.Property(r => r.StatusId).IsRequired();
+        builder.Property(r => r.CreatedOn).IsRequired();
+        builder.Property(r => r.CreatedByEmail).IsRequired();
+        builder.Property(r => r.CreatedByName).IsRequired();
+    }
+}
+
 internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
 {
     public void Configure(EntityTypeBuilder<Expense> builder)

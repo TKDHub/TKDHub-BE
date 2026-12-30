@@ -22,6 +22,14 @@ namespace Shared.Application.Models
         [JsonPropertyName("traceId")]
         public string? TraceId { get; init; }
 
+        /// <summary>English text of the error, the same field every other error answer has.</summary>
+        [JsonPropertyName("error")]
+        public string? Error { get; set; }
+
+        /// <summary>Stable code: apps translate this, not the text.</summary>
+        [JsonPropertyName("code")]
+        public string? Code { get; set; }
+
         [JsonPropertyName("errors")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, string[]>? Errors { get; init; }

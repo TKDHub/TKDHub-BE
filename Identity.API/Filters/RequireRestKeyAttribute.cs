@@ -19,7 +19,7 @@ namespace Identity.API.Filters
 
             if (!hasKey || !string.Equals(providedKey, settings.Key, StringComparison.Ordinal))
             {
-                context.Result = new UnauthorizedObjectResult(new { error = ApiErrors.MissingRestKey.Description });
+                context.Result = new UnauthorizedObjectResult(ErrorBody.From(ApiErrors.MissingRestKey));
                 return;
             }
 

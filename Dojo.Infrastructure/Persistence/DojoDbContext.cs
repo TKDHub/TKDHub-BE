@@ -35,6 +35,7 @@ public sealed class DojoDbContext : BaseDbContext
     public DbSet<Expense>              Expenses             { get; set; }
     public DbSet<AuditLogEntry>        AuditLog             { get; set; }
     public DbSet<StudentRankHistory>   StudentRankHistory   { get; set; }
+    public DbSet<SavedRequest>         SavedRequests        { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

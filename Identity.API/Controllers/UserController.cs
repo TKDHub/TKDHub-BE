@@ -30,7 +30,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetCurrentUserQuery(userId), cancellationToken);
 
             if (result.IsFailure)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -44,7 +44,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetAllUsersQuery(request), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -59,7 +59,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetUserByIdQuery(id), cancellationToken);
 
             if (result.IsFailure)
-                return NotFound(new { error = result.Error.Description });
+                return NotFound(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -81,7 +81,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new UpdateProfileCommand(model), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }
@@ -108,12 +108,12 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
             {
                 if (result.Error == UserErrors.UserNotFound)
-                    return NotFound(new { error = result.Error.Description });
+                    return NotFound(ErrorBody.From(result.Error));
 
                 if (result.Error == UserErrors.Forbidden)
                     return Forbid();
 
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
             }
 
             return Ok(result.Value);
@@ -136,7 +136,7 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
                 return result.Error == UserErrors.Forbidden
                     ? Forbid()
-                    : NotFound(new { error = result.Error.Description });
+                    : NotFound(ErrorBody.From(result.Error));
 
             return NoContent();
         }
@@ -159,9 +159,9 @@ namespace Identity.API.Controllers
             if (result.IsFailure)
             {
                 if (result.Error == UserErrors.UserNotFound)
-                    return NotFound(new { error = result.Error.Description });
+                    return NotFound(ErrorBody.From(result.Error));
 
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
             }
 
             return Ok(new { message = UserMessages.PasswordChangedSuccessfully });
@@ -174,12 +174,12 @@ namespace Identity.API.Controllers
         {
             var userId = GetUserIdFromClaims();
             if (userId == Guid.Empty)
-                return Unauthorized(new { error = UserErrors.InvalidToken.Description });
+                return Unauthorized(ErrorBody.From(UserErrors.InvalidToken));
 
             var result = await sender.Send(new LogoutCommand(userId), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(new { message = UserMessages.LoggedOutSuccessfully });
         }
@@ -204,7 +204,7 @@ namespace Identity.API.Controllers
             var result = await sender.Send(new GetNotificationTargetsQuery(tenantId, branchId), cancellationToken);
 
             if (result.IsFailure)
-                return BadRequest(new { error = result.Error.Description });
+                return BadRequest(ErrorBody.From(result.Error));
 
             return Ok(result.Value);
         }

@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Shared.Application.Contracts;
 using Shared.Application.Models;
 using Shared.Domain.Exceptions;
+using Shared.Infrastructure.Errors;
 
 namespace Shared.Infrastructure.Middleware
 {
@@ -192,6 +193,15 @@ namespace Shared.Infrastructure.Middleware
                         : "An error occurred while processing your request",
                     context.Request.Path,
                     traceId)
+            };
+
+            errorResponse.Error = errorResponse.Errors?.SelectMany(e => e.Value).FirstOrDefault()
+                                  ?? errorResponse.Detail ?? errorResponse.Title;
+            errorResponse.Code = exception switch
+            {
+                ValidationException          => ErrorBody.ValidationCode,
+                ConcurrencyConflictException => "Request.Busy",
+                _                            => ErrorBody.ForStatus(errorResponse.Status).Code
             };
 
             context.Response.ContentType = "application/json";
