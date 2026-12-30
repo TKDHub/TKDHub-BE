@@ -66,7 +66,8 @@ namespace Identity.API.Extensions
             {
                 options.AddPolicy("AuthPolicy", context =>
                     RateLimitPartition.GetFixedWindowLimiter(
-                        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        // The caller's address, not the proxy's: otherwise all users share one limit.
+                        partitionKey: context.GetClientIp()?.ToString() ?? "unknown",
                         factory: _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = 10,
